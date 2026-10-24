@@ -8,20 +8,21 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
+/* Colors: Radix Colors (radix-ui.com/colors), slate neutrals, indigo accent, green/amber status. */
 :root{
-  --bg:#f6f7f6;--surface:#fff;--surface-2:#f1f3f2;--line:#e2e6e4;--line-strong:#cdd4d1;
-  --text:#121a17;--text-2:#45514c;--text-3:#76817c;
-  --accent:#1f5c4a;--accent-soft:#e7f0ec;--accent-text:#17493b;
-  --human:#8a5a0b;--human-soft:#fbf2e0;
-  --shadow:0 1px 2px rgb(18 40 32 / .06),0 8px 24px rgb(18 40 32 / .05);
+  --bg:#f9f9fb;--surface:#fff;--surface-2:#f0f0f3;--line:#e0e1e6;--line-strong:#cdced6;
+  --text:#1c2024;--text-2:#60646c;--text-3:#80838d;
+  --accent:#3e63dd;--accent-soft:#edf2fe;--accent-text:#3a5bc7;
+  --human:#ab6400;--human-soft:#fff7c2;
+  --shadow:0 1px 2px rgb(28 32 36 / .05),0 8px 24px rgb(28 32 36 / .04);
   --sans:'Geist',ui-sans-serif,system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0d1110;--surface:#141a18;--surface-2:#1a2220;--line:#252f2c;--line-strong:#34403c;
-  --text:#e9efec;--text-2:#b4c0bb;--text-3:#83908a;
-  --accent:#5fb393;--accent-soft:#16302a;--accent-text:#8fd3b6;
-  --human:#e2b768;--human-soft:#2b2414;
+  --bg:#111113;--surface:#18191b;--surface-2:#212225;--line:#2e3135;--line-strong:#43484e;
+  --text:#edeef0;--text-2:#b0b4ba;--text-3:#7b8089;
+  --accent:#3e63dd;--accent-soft:#182449;--accent-text:#9eb1ff;
+  --human:#ffca16;--human-soft:#302008;
   --shadow:0 1px 2px rgb(0 0 0 / .4);
   color-scheme:dark;
 }}
@@ -41,7 +42,6 @@ a{color:inherit}
 .btn{font:500 13px var(--sans);display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--surface-2)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-@media (prefers-color-scheme:dark){.mark,.btn.primary{color:#07130f}}
 
 .hero{padding-top:56px;padding-bottom:28px}
 .hero h1{font-size:clamp(28px,4vw,40px);line-height:1.15;max-width:22ch}
@@ -79,8 +79,7 @@ a{color:inherit}
 svg.wires{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .wires path{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-dasharray:4 5}
 .wires path.live{stroke:var(--accent);stroke-dasharray:none;stroke-width:2}
-.packet{position:absolute;left:0;top:0;z-index:2;offset-rotate:0deg;offset-anchor:50% 50%;font:500 12px var(--mono);white-space:nowrap;padding:4px 9px;border-radius:999px;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgb(31 92 74 / .3)}
-@media (prefers-color-scheme:dark){.packet{color:#07130f}}
+.packet{position:absolute;left:0;top:0;z-index:2;offset-rotate:0deg;offset-anchor:50% 50%;font:500 12px var(--mono);white-space:nowrap;padding:4px 9px;border-radius:999px;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgb(62 99 221 / .3)}
 
 .side{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .narr{padding:22px 22px 18px;flex:1}

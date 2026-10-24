@@ -1,22 +1,22 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
 
+/* Colors: Radix Colors (radix-ui.com/colors), slate neutrals, indigo accent, green/amber status. */
 :root{
-  --bg:#f6f7f6;--surface:#fff;--surface-2:#f1f3f2;--line:#e2e6e4;--line-strong:#cdd4d1;
-  --text:#121a17;--text-2:#45514c;--text-3:#76817c;
-  --accent:#1f5c4a;--accent-hover:#174a3b;--accent-soft:#e7f0ec;--accent-text:#17493b;
-  --warn:#8a5a0b;--warn-soft:#fbf2e0;--warn-line:#efdcb4;
-  --ok:#1f6b45;--ok-soft:#e5f2ea;
-  --shadow:0 1px 2px rgb(18 40 32 / .06),0 4px 16px rgb(18 40 32 / .04);
-  --r-control:8px;--r-panel:12px;
+  --bg:#f9f9fb;--surface:#fff;--surface-2:#f0f0f3;--line:#e0e1e6;--line-strong:#cdced6;
+  --text:#1c2024;--text-2:#60646c;--text-3:#80838d;
+  --accent:#3e63dd;--accent-hover:#3358d4;--accent-soft:#edf2fe;--accent-text:#3a5bc7;
+  --warn:#ab6400;--warn-soft:#fff7c2;--warn-line:#f3d673;
+  --ok:#218358;--ok-soft:#e6f6eb;
+  --shadow:0 1px 2px rgb(28 32 36 / .05),0 4px 16px rgb(28 32 36 / .04);
   --sans:'Geist',ui-sans-serif,system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#0d1110;--surface:#141a18;--surface-2:#1a2220;--line:#252f2c;--line-strong:#34403c;
-  --text:#e9efec;--text-2:#b4c0bb;--text-3:#83908a;
-  --accent:#5fb393;--accent-hover:#79c6a8;--accent-soft:#16302a;--accent-text:#8fd3b6;
-  --warn:#e2b768;--warn-soft:#2b2414;--warn-line:#4a3c1d;
-  --ok:#7fcfa3;--ok-soft:#14291f;
+  --bg:#111113;--surface:#18191b;--surface-2:#212225;--line:#2e3135;--line-strong:#43484e;
+  --text:#edeef0;--text-2:#b0b4ba;--text-3:#7b8089;
+  --accent:#3e63dd;--accent-hover:#5472e4;--accent-soft:#182449;--accent-text:#9eb1ff;
+  --warn:#ffca16;--warn-soft:#302008;--warn-line:#5c3d05;
+  --ok:#3dd68c;--ok-soft:#132d21;
   --shadow:0 1px 2px rgb(0 0 0 / .4);
   color-scheme:dark;
 }}
@@ -39,14 +39,12 @@ button:active{transform:translateY(1px)}
 button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button.primary:hover{background:var(--accent-hover)}
-@media (prefers-color-scheme:dark){button.primary{color:#07130f}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
 .sidebar{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:20px;padding:18px 12px;border-right:1px solid var(--line);background:var(--surface)}
 .brand{display:flex;align-items:center;gap:9px;padding:2px 8px;font-weight:600;font-size:15px;letter-spacing:-.02em}
 .mark{width:22px;height:22px;border-radius:6px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
-@media (prefers-color-scheme:dark){.mark{color:#07130f}}
 .workspace{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:var(--r-control)}
 .workspace .initials{width:28px;height:28px;border-radius:6px;background:var(--surface-2);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--text-2)}
 .workspace b{display:block;font-size:13px;font-weight:600}
@@ -96,6 +94,7 @@ main{min-width:0}
 .case:last-child{border-bottom:0}
 .case:hover{background:var(--surface-2)}
 .case.active{background:var(--accent-soft);box-shadow:inset 2px 0 var(--accent)}
+.case.active .tag{background:var(--surface)}
 .casetop{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-3)}
 .case h3{margin:4px 0 2px;font-size:14px}
 .case p{font-size:13px;color:var(--text-2)}
