@@ -14,7 +14,7 @@ Stayledger is a claims-to-accounting system for property managers. It investigat
 | SpacetimeDB | Private tables, scoped read view, snapshot reducer, durable source queue and relay; locally tested | Running server, supervised relay and authenticated client subscriptions |
 | Integrations | None live | Document storage, approved communication channels, provider adapters, accounting and bank feeds |
 
-**There is currently no LLM reasoning loop or autonomous tool selection.** Existing “agent” names are roles executing deterministic commands. The browser demo is independent of the backend. No real claims, messages or payments are sent.
+**There is currently no LLM reasoning loop or autonomous tool selection.** Existing “agent” names are roles executing deterministic commands. The shared contracts (`AgentSpec`, `Proposal`, bounded `AgentRun`) and a model provider layer now exist in `backend/stayledger/agents/`; agent reasoning loops are next. The browser demo is independent of the backend. No real claims, messages or payments are sent.
 
 ## 2. Four agents, one controlled workflow
 
@@ -184,6 +184,8 @@ New factual evidence invalidates dependent findings and pending approvals. A pro
 
 **Authoritative backend:** authenticated command API, event history, financial records, evidence metadata, approvals and transaction validation.
 
+**Model:** Ollama running locally on each developer's machine (`qwen3:14b` by default), called through `stayledger.agents.get_provider()` with a JSON schema so every answer is structured. No API key or paid service. A Claude provider exists behind the same interface but is switched off; turn it on only if a hosted deployment is required (see §12).
+
 **Agent runtime:** bounded read/act/observe loops. Each run has allowed tools, a maximum step budget, a deadline, retry rules, structured outputs and resumable checkpoints. Record tool calls, source references and concise decision summaries; do not depend on hidden model reasoning for audits.
 
 **Document store (planned):** original attachments, hashes, access control and extraction versions. Keep originals separate from extracted assertions.
@@ -211,7 +213,7 @@ No client or agent writes financial balances directly through SpacetimeDB.
 
 | Stage | Deliverable | Completion criterion |
 | --- | --- | --- |
-| 1. Shared contracts | Agent runtime, tool adapters, evidence schema, run traces and permissions | A bounded run can read a case and submit a cited proposal without bypassing controls |
+| 1. Shared contracts ✅ | Agent runtime, tool adapters, evidence schema, run traces and permissions, model provider (Ollama) | A bounded run can read a case and submit a cited proposal without bypassing controls |
 | 2. Investigation | Real document extraction and investigation loop | Agent selects a historical-record tool, finds pre-existing damage and changes its recommendation |
 | 3. Coordination | Route requirements, packet generation and versioned approval | Missing evidence produces a targeted draft; stale approval cannot send |
 | 4. Finance | Invoice intake, proposed allocations/matches, accounting review and close | Partial receipt, duplicate invoice and unmatched bank item are handled without inventing cash |
@@ -243,7 +245,8 @@ Use synthetic records first. Label simulated provider responses and bank data vi
 
 - Confirm whose books are maintained and who is authorized to act for each owner.
 - Choose initial jurisdiction, recovery route and supported terms versions.
-- Choose the model provider, document extraction approach and evaluation dataset.
+- ~~Choose the model provider~~ **Decided (Oct 24, 2026): Ollama, local, for all development and the demo.** Choose the document extraction approach and evaluation dataset.
+- Judging/demo hosting is unconfirmed. If judges need a hosted URL (e.g. Vercel), a server can't reach a laptop's Ollama: switch the deployment to the Claude provider (`STAYLEDGER_MODEL_PROVIDER=claude`, key in server env vars only, with rate limits) and run the demo scenario on Claude before submitting.
 - Confirm permitted platform communication/submission interfaces; do not assume an Airbnb API.
 - Choose accounting/bank connectors and whether posting is manual or explicitly approved through an API.
 - Specify amendment, reversal, refund, overpayment and disputed-invoice workflows.

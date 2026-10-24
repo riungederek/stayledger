@@ -17,6 +17,7 @@ backend/stayledger/        Python package, stdlib only (source of truth)
   fixtures.py, demo.py     synthetic data and end-to-end scenario
   agents/contracts.py      AgentSpec, Proposal, Citation, AGENTS registry
   agents/runtime.py        AgentRun: bounded, traced, goes through Service.command
+  agents/providers.py      model providers: Ollama (default) or Claude, structured JSON out
 backend/tests/             unittest suites
 frontend/src/              browser demo (engine.mjs = rules, app.mjs = UI)
 frontend/test/             node:test suites
@@ -36,6 +37,37 @@ Run from the directory shown. Run the tests for every area you touched before yo
 | Frontend dev server | `cd frontend && npm start` → http://localhost:4173 |
 | Frontend tests | `cd frontend && npm test` |
 | SpacetimeDB tests | `cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test` |
+
+## Model providers (LLM setup)
+
+**Team decision (Oct 24, 2026): use Ollama for everything**, both development and the demo. Every teammate installs it locally. The Claude provider stays in the code but is off; use it only if we must host the app (for example on Vercel for judges), because a hosted server can't reach a laptop's Ollama.
+
+Agents call a model only through `stayledger.agents.get_provider()`. Each provider has one method, `complete(system, prompt, schema) -> dict`, which returns a single JSON object that matches `schema`. Turn that dict into a `Proposal`; never act on raw model text.
+
+| Setting (env var) | Default | Notes |
+| --- | --- | --- |
+| `STAYLEDGER_MODEL_PROVIDER` | `ollama` | `ollama` or `claude` |
+| `STAYLEDGER_OLLAMA_MODEL` | `qwen3:14b` | Every teammate must pull the same model so results match |
+| `STAYLEDGER_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama server |
+| `STAYLEDGER_CLAUDE_MODEL` | `claude-opus-5-5` | Used only when the provider is `claude` |
+
+**Ollama (default, free, local, no key):**
+
+```sh
+brew install ollama          # or the installer from ollama.com
+ollama serve                 # leave running (the macOS app starts it for you)
+ollama pull qwen3:14b        # ~9 GB; fits 16 GB+ RAM machines
+```
+
+**Claude (off by default; only for a hosted deployment):**
+
+```sh
+pip install anthropic        # only the Claude path needs it; everything else stays stdlib
+export ANTHROPIC_API_KEY=... # or `ant auth login`; never commit keys
+export STAYLEDGER_MODEL_PROVIDER=claude
+```
+
+The Claude provider uses structured outputs and server-side refusal fallback (`fallbacks: "default"`). A refusal or truncated answer raises `DomainError`, so the agent escalates to a human instead of guessing. Tests never call a real model: `tests/test_providers.py` uses a fake Ollama server and a fake Claude client. Keep it that way, so CI needs no network and no keys.
 
 ## Non-negotiable invariants
 
@@ -62,7 +94,7 @@ Changing any of these needs explicit team agreement, not an agent's judgment.
 
 ## Code conventions
 
-- Backend: Python 3.12+, **standard library only**. Match the existing compact style. Use `require(cond, message)` for domain errors.
+- Backend: Python 3.12+, **standard library only**. The one exception is `anthropic`, which is imported lazily inside `ClaudeProvider` only. Match the existing compact style. Use `require(cond, message)` for domain errors.
 - Frontend: plain ES modules, no framework, no build dependencies. `engine.mjs` stays pure (no DOM).
 - Don't add dependencies without team agreement. Prefer deleting code over adding abstractions.
 - Never commit `*.sqlite`, `frontend/build/`, `node_modules/`, `.env`, or tokens.
@@ -77,5 +109,5 @@ Changing any of these needs explicit team agreement, not an agent's judgment.
 
 ## Status (keep current)
 
-- Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan).
-- Not built: LLM reasoning loops, document/image ingestion, coordinator drafting commands, finance AP/invoices, frontend↔backend wiring, live SpacetimeDB server.
+- Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan), model providers (Ollama default, Claude opt-in).
+- Not built: agent reasoning loops that use the providers, document/image ingestion, coordinator drafting commands, finance AP/invoices, frontend↔backend wiring, live SpacetimeDB server.
