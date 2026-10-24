@@ -4,7 +4,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from domain import POLICY, DomainError, apply_event, canonical, cents, digest, require, totals, verify
+from .domain import POLICY, DomainError, apply_event, canonical, cents, digest, require, totals, verify
 
 ROLES = {
  'evidence_agent': {'add_evidence', 'verify', 'propose_policy'},
@@ -12,6 +12,7 @@ ROLES = {
  'finance_reviewer': {'record_settlement'},
  'reconciliation_agent': {'record_receipt'},
  'policy_admin': {'evaluate_policy', 'activate_policy', 'rollback_policy'},
+ 'claims_coordinator': set(),  # read-only until drafting commands exist
 }
 KINDS = {'authority', 'mitigation', 'inspection', 'estimate', 'inventory', 'guest_statement', 'expert_report', 'provider_decision', 'repair_invoice', 'policy_document'}
 
@@ -270,7 +271,7 @@ class Service:
         require(row is not None,'Unknown policy')
         spec=json.loads(row['spec'])
         if cmd=='evaluate_policy':
-            from fixtures import benchmarks
+            from .fixtures import benchmarks
             results=[]
             for fixture,expected in benchmarks():
                 result=verify(fixture,spec)

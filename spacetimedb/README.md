@@ -45,7 +45,8 @@ No standalone SpacetimeDB server was installed or started, and HTTP publication 
 $env:SPACETIME_URL = 'http://127.0.0.1:3000'
 $env:SPACETIME_DATABASE = 'stayledger'
 # Set SPACETIME_PUBLISHER_TOKEN securely to the authorized identity token.
-python ../backend/spacetime_relay.py --db PATH_TO_BACKEND_DATABASE --limit 100
+cd ../backend
+python -m stayledger.spacetime_relay --db PATH_TO_BACKEND_DATABASE --limit 100
 ```
 
 The relay performs one bounded drain. A process supervisor must rerun it to deliver new updates and retry backoff. Configure HTTPS for any non-loopback endpoint. Redirects are rejected to avoid forwarding credentials. The source database is currently single-organization and the relay defaults to `northstar`; do not repoint it at another tenant without an explicit provisioning/migration design.

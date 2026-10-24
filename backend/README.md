@@ -9,8 +9,8 @@ The HTML frontend is still the earlier independent prototype. This backend is no
 From this directory, use a new database filename each run:
 
 ```powershell
-python demo.py --db demo-01.sqlite --report demo-01.json
-python -m unittest -v test_backend
+python -m stayledger.demo --db demo-01.sqlite --report demo-01.json
+python -m unittest discover -s tests -t . -v
 ```
 
 `backend-demo-report.json` contains a verified run generated during development. Database files generated during development are in the workspace `work/` directory, not published assets. The demo never resets an existing database.
@@ -43,7 +43,7 @@ Receipt event -> unique bank ID -> payer allocation check -> balanced receipt jo
 Policy proposal -> fixed regression suite + live-case impact -> independent activation
 ```
 
-`domain.py` holds pure verification, projection, amount, and illustrative valuation functions. `service.py` owns transactions, permissions, immutable-by-API history, policy lifecycle and outbox. `server.py` maps authenticated identities to service calls. `fixtures.py` contains labeled synthetic evidence and regression cases.
+All modules live in the `stayledger` package. `domain.py` holds pure verification, projection, amount, and illustrative valuation functions. `service.py` owns transactions, permissions, immutable-by-API history, policy lifecycle and outbox. `server.py` maps authenticated identities to service calls. `fixtures.py` contains labeled synthetic evidence and regression cases.
 
 ### Evidence model
 
@@ -69,7 +69,7 @@ The `property_insurance` route requires an explicit human `review_route` against
 
 The valuation endpoint demonstrates a *hypothetical* policy calculation, including replacement estimate, stated depreciation, repair estimate, deductible, limit and conditional further recovery. It is not universal ACV law and is never automatically used to settle a claim. Actual policy terms and jurisdiction must supply the arithmetic.
 
-Deadlines are deliberately reported as needing route/jurisdiction/terms-version verification. There is no universal 14/30/60-day timer or automated filing. See `research-and-workflow.md` for why.
+Deadlines are deliberately reported as needing route/jurisdiction/terms-version verification. There is no universal 14/30/60-day timer or automated filing. See [research-and-workflow.md](../docs/research-and-workflow.md) for why.
 
 ### Learning
 
@@ -93,7 +93,7 @@ $tokenMap[$financeToken] = @{actor='jules';role='finance_reviewer'}
 $tokenMap[$bankToken] = @{actor='bank-agent';role='reconciliation_agent'}
 $tokenMap[$policyToken] = @{actor='policy-owner';role='policy_admin'}
 $env:STAYLEDGER_TOKENS = $tokenMap | ConvertTo-Json -Compress
-python server.py --db demo-01.sqlite --port 4181
+python -m stayledger.server --db demo-01.sqlite --port 4181
 ```
 
 All data endpoints need `Authorization: Bearer <token>`. Command POSTs need `Content-Type: application/json` and an `Idempotency-Key`. The HTTP adapter ignores caller-supplied actor/role fields: identities come from the configured token map. No browser-origin writes or CORS are enabled. Token holders can read this single-organization demo; tenant separation is not implemented. No default credentials or public bind option are provided.
@@ -119,7 +119,7 @@ Command envelope example:
 }
 ```
 
-Read the actual current revision before sending; `10` is illustrative. Valid commands: `create_case`, `add_evidence`, `rule_item`, `review_route`, `verify`, `approve_request`, `hold`, `record_settlement`, `record_receipt`, `propose_policy`, `evaluate_policy`, `activate_policy`, `rollback_policy`. Exact payloads are demonstrated in `demo.py`, `fixtures.py` and `test_backend.py`.
+Read the actual current revision before sending; `10` is illustrative. Valid commands: `create_case`, `add_evidence`, `rule_item`, `review_route`, `verify`, `approve_request`, `hold`, `record_settlement`, `record_receipt`, `propose_policy`, `evaluate_policy`, `activate_policy`, `rollback_policy`. Exact payloads are demonstrated in `stayledger/demo.py`, `stayledger/fixtures.py` and `tests/test_backend.py`.
 
 ## What is and isn't proven
 
@@ -131,6 +131,6 @@ Outstanding production work: real document ingestion and grounded model extracti
 
 ## SpacetimeDB real-time projection
 
-Every case event now queues a minimal snapshot in the same transaction. `spacetime_relay.py` leases and delivers pending snapshots with retry backoff; the SpacetimeDB module rejects unauthorized or conflicting writes and exposes caller-scoped views. Financial commands remain here. See [SpacetimeDB setup and verification](../spacetimedb/README.md). The transport is implemented but no live SpacetimeDB server or client subscription has been connected.
+Every case event now queues a minimal snapshot in the same transaction. `stayledger/spacetime_relay.py` leases and delivers pending snapshots with retry backoff; the SpacetimeDB module rejects unauthorized or conflicting writes and exposes caller-scoped views. Financial commands remain here. See [SpacetimeDB setup and verification](../spacetimedb/README.md). The transport is implemented but no live SpacetimeDB server or client subscription has been connected.
 
-Run all backend checks with `python -m unittest discover -p "test_*.py"`. This includes the relay's atomic queue, retry and crash-recovery tests. Communication drafts remain unsent; the sync relay only sends case summaries to its explicitly configured database.
+Run all backend checks with `python -m unittest discover -s tests -t .`. This includes the relay's atomic queue, retry and crash-recovery tests. Communication drafts remain unsent; the sync relay only sends case summaries to its explicitly configured database.

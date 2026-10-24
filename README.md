@@ -1,16 +1,43 @@
 # Stayledger
 
-## Database backend (new)
+Evidence-led damage claims and cost recovery for short-term-rental property managers. Stayledger investigates reported damage, prepares cited recovery requests (guest, Airbnb host-damage protection, or property insurance), and tracks what was actually recovered against what the repair cost.
 
-The local Python/SQLite backend is in [backend/README.md](backend/README.md). It provides authenticated commands, evidence verification, event replay, approval invalidation, receipt journals, and tested policy versions. Research and workflow decisions are in [backend/research-and-workflow.md](backend/research-and-workflow.md). The HTML demo below remains independent and is not wired to the backend yet.
+All records and external outcomes are synthetic. No messages are sent and no funds move.
 
-An interactive, deterministic damage-claims and recovery prototype for a fictional property manager. All records and external outcomes are simulated. No messages are sent and no funds move.
+## Repository layout
+
+| Path | What it is | Status |
+| --- | --- | --- |
+| [`backend/`](backend/README.md) | Python 3.12+ / SQLite source of truth: authenticated commands, evidence gates, approvals, receipts, policy versions | Tested, local only |
+| `backend/stayledger/agents/` | Shared agent contracts and bounded run runtime | Contracts only; no LLM loop yet |
+| `frontend/` | Interactive browser demo (independent of the backend for now) | Tested |
+| [`spacetimedb/`](spacetimedb/README.md) | Real-time read model fed by the backend relay | Module tested; no live server |
+| [`docs/`](docs/) | [Agent architecture plan](docs/agent-architecture-plan.md), [research](docs/research-and-workflow.md), [demo walkthrough](docs/demo-walkthrough.md), [sample data](docs/sample-data.json) | |
+
+```text
+Reviewer / agent ─▶ backend (authority: evidence, approvals, money) ─▶ SQLite
+                                                   └─▶ sync queue ─▶ relay ─▶ SpacetimeDB ─▶ review clients (pending)
+frontend demo (localStorage, not yet wired to backend)
+```
 
 ## Run
 
-Serve `dist` with any static HTTP server (for example `python -m http.server 4173 --directory dist`). Open http://localhost:4173. Run checks with `node test.mjs`.
+```sh
+cd frontend && npm start                 # demo at http://localhost:4173
+cd backend && python -m stayledger.demo --db demo-01.sqlite   # end-to-end backend scenario
+```
 
-## Demo
+## Test
+
+```sh
+cd frontend && npm test
+cd backend && python -m unittest discover -s tests -t .
+cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test
+```
+
+`npm run build` in `frontend/` writes the single-file demo to `frontend/build/Stayledger.html` (not committed).
+
+## Demo script
 
 1. Review Pacific Loft: a historical inspection removes $300 of pre-existing damage from the $1,200 request.
 2. Approve the corrected $900 draft; explicitly save the evidence policy.
@@ -21,23 +48,6 @@ Serve `dist` with any static HTTP server (for example `python -m http.server 417
 
 ## Limits
 
-Browser localStorage only; not a multi-user system. Roles are illustrative, not authentication. No production ledger, immutable audit storage, real coverage decision, integration, or live model. Draft communications are never transmitted. No uploaded photos are analyzed; source evidence consists of seeded text records. Platform deadlines are intentionally not modeled as authoritative rules.
+The demo uses browser localStorage; roles there are illustrative, not authentication. No production ledger, real coverage decision, external integration or live model. Draft communications are never transmitted. Uploaded photos are not analyzed; evidence is seeded text records. Platform deadlines are intentionally not modeled as authoritative rules.
 
-## Real-time module
-
-[SpacetimeDB setup](spacetimedb/README.md) documents the authorized read model and durable delivery queue. The module is tested locally; a standalone server and live client subscriptions have not been connected.
-
-## Test and rebuild
-
-```sh
-node test.mjs
-node bundle.mjs
-node test-bundle.mjs
-python -m unittest discover -s backend -p "test_*.py"
-cd spacetimedb
-npm ci --ignore-scripts
-npm run typecheck
-npm test
-```
-
-Open `Stayledger.html` for the standalone demo. See [the hands-on test walkthrough](TEST-WALKTHROUGH.md) and [synthetic sample data](sample-data.json).
+Contributors (people and coding agents): read [AGENTS.md](AGENTS.md) first.

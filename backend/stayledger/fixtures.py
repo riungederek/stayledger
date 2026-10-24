@@ -1,6 +1,6 @@
 """Synthetic fixtures; no real claimant data or coverage rules."""
 import copy
-from domain import apply_event
+from .domain import apply_event
 
 CASE = {'route':'host_damage_protection','currency':'USD','property':'Pacific Loft',
         'loss_date':'2026-10-21','items':[{'id':'sofa','name':'Sofa repair','requested_cents':90000},

@@ -6,7 +6,7 @@ import time
 import uuid
 from urllib.parse import quote, urlparse
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from service import Service
+from .service import Service
 
 
 class NoRedirect(HTTPRedirectHandler):

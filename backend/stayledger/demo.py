@@ -2,9 +2,9 @@
 import argparse
 import json
 from pathlib import Path
-from domain import DomainError
-from fixtures import seed_case, evidence, EVIDENCE
-from service import Service
+from .domain import DomainError
+from .fixtures import seed_case, evidence, EVIDENCE
+from .service import Service
 
 
 def run(db):

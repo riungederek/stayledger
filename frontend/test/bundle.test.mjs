@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const html=fs.readFileSync(new URL('./Stayledger.html',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../build/Stayledger.html',import.meta.url),'utf8');
 const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 assert.doesNotMatch(code,/^import /m,'Standalone bundle must not import local modules');
 const app={innerHTML:''},toast={textContent:'',style:{}};

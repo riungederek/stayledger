@@ -8,13 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from domain import DomainError, valuation
-from fixtures import CASE, evidence, seed_case
-from server import make_handler
-from service import Service
+from stayledger.domain import DomainError, valuation
+from stayledger.fixtures import CASE, evidence, seed_case
+from stayledger.server import make_handler
+from stayledger.service import Service
 
-TEST_ROOT=Path(__file__).resolve().parents[3]/'work'/'backend-tests'
-TEST_ROOT.mkdir(parents=True,exist_ok=True)
+TEST_ROOT=None  # system temp dir; never write outside the checkout
 
 
 class BackendTests(unittest.TestCase):

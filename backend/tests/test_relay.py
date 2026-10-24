@@ -1,10 +1,10 @@
 import tempfile
 import unittest
 from pathlib import Path
-from fixtures import CASE
-from service import Service
-from spacetime_relay import relay_once,send_http
-from test_backend import TEST_ROOT
+from stayledger.fixtures import CASE
+from stayledger.service import Service
+from stayledger.spacetime_relay import relay_once,send_http
+from tests.test_backend import TEST_ROOT
 
 
 class RelayTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class RelayTests(unittest.TestCase):
         self.assertEqual(relay_once(self.service,lambda _:None,clock=lambda:101)['status'],'delivered')
 
     def test_rejected_command_does_not_queue_snapshot(self):
-        from domain import DomainError
+        from stayledger.domain import DomainError
         with self.assertRaises(DomainError):self.service.command('agent','evidence_agent','approve_request','SYNC-1',{},'bad',1)
         with self.service.connect() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM sync_queue').fetchone()[0],1)
 

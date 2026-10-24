@@ -251,10 +251,10 @@ Use synthetic records first. Label simulated provider responses and bank data vi
 
 ## Related implementation
 
-- [Backend documentation](backend/README.md)
-- [Property-claims research and workflow](backend/research-and-workflow.md)
-- [SpacetimeDB module and setup](spacetimedb/README.md)
-- [Interactive demo walkthrough](TEST-WALKTHROUGH.md)
+- [Backend documentation](../backend/README.md)
+- [Property-claims research and workflow](research-and-workflow.md)
+- [SpacetimeDB module and setup](../spacetimedb/README.md)
+- [Interactive demo walkthrough](demo-walkthrough.md)
 - [Synthetic sample data](sample-data.json)
 
 This document defines the build plan. It does not imply that the four agents or external integrations already exist.

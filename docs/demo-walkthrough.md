@@ -1,6 +1,6 @@
 # Stayledger hands-on test
 
-Refresh Stayledger.html. Click Load sample data to add missing samples without erasing progress. For repeatable starting totals, click Reset demo and confirm; this clears local cases, policies and audit history only.
+Run `npm run build` in `frontend/` and open `frontend/build/Stayledger.html` (or `npm start` and open http://localhost:4173). Click Load sample data to add missing samples without erasing progress. For repeatable starting totals, click Reset demo and confirm; this clears local cases, policies and audit history only.
 
 1. Select Pacific Loft (CL-1042). Expand each View source record. Initial request: $1,200.
 2. Click Review evidence. The $300 table repair is pre-existing; the proposed request becomes $900.

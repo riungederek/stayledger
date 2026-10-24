@@ -5,8 +5,8 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-from domain import DomainError, valuation
-from service import Service, ROLES
+from .domain import DomainError, valuation
+from .service import Service, ROLES
 
 
 def make_handler(service, credentials):
