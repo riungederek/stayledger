@@ -1,0 +1,110 @@
+{
+  "scenario": "Synthetic property-manager recovery",
+  "approval_invalidated_by_new_evidence": true,
+  "approved_outcome_before_bank_receipts": {
+    "requested_cents": 120000,
+    "proposed_cents": 90000,
+    "agreed_cents": 70000,
+    "received_cents": 0,
+    "outstanding_cents": 70000,
+    "coverage": "Provider decision only; workflow does not adjudicate coverage"
+  },
+  "final_finances": {
+    "requested_cents": 120000,
+    "proposed_cents": 90000,
+    "agreed_cents": 70000,
+    "received_cents": 70000,
+    "outstanding_cents": 0,
+    "coverage": "Provider decision only; workflow does not adjudicate coverage"
+  },
+  "duplicate_receipt_blocked": true,
+  "policy_evaluation": {
+    "policy_hash": "d7a1e415a72840d60a4ea371cc401b444bcd42f8ac867419b30499d3a0b3836b",
+    "suite_version": "verification-regression-v1",
+    "passed": true,
+    "results": [
+      {
+        "case": "clean",
+        "ready": true,
+        "expected_ready": true,
+        "passed": true,
+        "blockers": []
+      },
+      {
+        "case": "missing-authority",
+        "ready": false,
+        "expected_ready": false,
+        "passed": true,
+        "blockers": [
+          "authority"
+        ]
+      },
+      {
+        "case": "missing-estimate",
+        "ready": false,
+        "expected_ready": false,
+        "passed": true,
+        "blockers": [
+          "sofa:estimate"
+        ]
+      },
+      {
+        "case": "missing-mitigation",
+        "ready": false,
+        "expected_ready": false,
+        "passed": true,
+        "blockers": [
+          "mitigation"
+        ]
+      },
+      {
+        "case": "uncertain-cause",
+        "ready": false,
+        "expected_ready": false,
+        "passed": true,
+        "blockers": [
+          "sofa:cause",
+          "no_supported_amount"
+        ]
+      },
+      {
+        "case": "conflicting-cause",
+        "ready": false,
+        "expected_ready": false,
+        "passed": true,
+        "blockers": [
+          "sofa:cause",
+          "no_supported_amount"
+        ]
+      }
+    ],
+    "impact": [
+      {
+        "case": "CL-1042",
+        "before_ready": true,
+        "after_ready": true,
+        "before_amount": 90000,
+        "after_amount": 90000
+      },
+      {
+        "case": "CL-1043",
+        "before_ready": true,
+        "after_ready": false,
+        "before_amount": 90000,
+        "after_amount": 90000
+      }
+    ],
+    "evaluated_by": "policy-owner",
+    "at": "2026-10-24T09:40:58.540114+00:00"
+  },
+  "next_case_blockers": [
+    "sofa:inventory"
+  ],
+  "integrity": {
+    "event_chain": "valid",
+    "projections": "replay matches",
+    "receipt_journals": "balanced",
+    "case_count": 2,
+    "limitation": "Local tamper evidence, not tamper proof against an administrator rewriting the database."
+  }
+}
