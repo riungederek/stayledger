@@ -1,0 +1,215 @@
+{
+  "disclosure": "Entirely synthetic demo records",
+  "version": 1,
+  "selected": "CL-1042",
+  "policies": [],
+  "logs": [],
+  "cases": [
+    {
+      "id": "CL-1042",
+      "property": "The Pacific Loft",
+      "address": "Santa Cruz · Unit 04",
+      "guest": "Jordan Ellis",
+      "stay": "Oct 18–21, 2026",
+      "title": "Living room damage",
+      "status": "New report",
+      "inspected": false,
+      "approved": false,
+      "held": false,
+      "settlement": null,
+      "receipts": [],
+      "cost": 90000,
+      "lines": [
+        {
+          "id": "sofa",
+          "name": "Sofa upholstery repair",
+          "amount": 90000,
+          "preexisting": false,
+          "source": "EST-204 · Harbor Upholstery",
+          "note": "Post-checkout inspection records a new tear. Repair estimate: $900."
+        },
+        {
+          "id": "table",
+          "name": "Coffee table surface repair",
+          "amount": 30000,
+          "preexisting": true,
+          "source": "MAINT-088 · Oct 16 inspection",
+          "note": "The same surface damage was recorded two days before check-in."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "INS-421",
+          "type": "Inspection",
+          "title": "Checkout condition report",
+          "date": "Oct 21 · 11:20 AM",
+          "body": "Cleaner reports a tear on the sofa arm and scratches on the coffee table. Both items were included in the initial $1,200 request."
+        },
+        {
+          "id": "MAINT-088",
+          "type": "History",
+          "title": "Pre-arrival maintenance log",
+          "date": "Oct 16 · 3:40 PM",
+          "body": "Coffee table: existing surface scratches, repair deferred. Sofa upholstery: intact. Recorded by Maya Chen, property operations."
+        },
+        {
+          "id": "EST-204",
+          "type": "Estimate",
+          "title": "Repair estimate",
+          "date": "Oct 22 · 9:15 AM",
+          "body": "Harbor Upholstery: sofa arm repair $900. Estimate only; no payment has been made."
+        },
+        {
+          "id": "MSG-118",
+          "type": "Guest message",
+          "title": "Guest response",
+          "date": "Oct 22 · 10:05 AM",
+          "body": "“The table already had scratches when we arrived. I would like to review the sofa repair estimate.”"
+        }
+      ]
+    },
+    {
+      "id": "CL-1043",
+      "property": "Juniper House",
+      "address": "Monterey · Unit 12",
+      "guest": "Alex Morgan",
+      "stay": "Oct 19–22, 2026",
+      "title": "Dining chair repair",
+      "status": "New report",
+      "inspected": false,
+      "approved": false,
+      "held": false,
+      "settlement": null,
+      "receipts": [],
+      "cost": 24000,
+      "lines": [
+        {
+          "id": "chair",
+          "name": "Dining chair joint repair",
+          "amount": 24000,
+          "preexisting": false,
+          "source": "EST-209 · Seaside Repairs",
+          "note": "Repair estimate is available, but the pre-arrival condition record is missing."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "INS-425",
+          "type": "Inspection",
+          "title": "Loose dining chair joint",
+          "date": "Oct 22 · 12:30 PM",
+          "body": "Loose joint found after checkout. The condition before the stay has not been established."
+        },
+        {
+          "id": "EST-209",
+          "type": "Estimate",
+          "title": "Repair estimate",
+          "date": "Oct 23 · 8:00 AM",
+          "body": "Seaside Repairs quotes $240. No pre-arrival inspection is attached."
+        }
+      ],
+      "missingBefore": true
+    },
+    {
+      "id": "CL-1045",
+      "property": "Harbor Cottage",
+      "address": "Capitola · Unit 09",
+      "guest": "Sam Rivera",
+      "stay": "Oct 20–23, 2026",
+      "title": "Bedroom window repair",
+      "status": "New report",
+      "inspected": false,
+      "approved": false,
+      "held": false,
+      "settlement": null,
+      "receipts": [],
+      "cost": 46000,
+      "scenarioOutcome": {
+        "guest": 16000,
+        "platform": 30000
+      },
+      "lines": [
+        {
+          "id": "window",
+          "name": "Window pane and fitting",
+          "amount": 46000,
+          "preexisting": false,
+          "source": "EST-216 · Coast Glass",
+          "note": "Before and after inspection records support a new broken pane. Estimate $460."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "PRE-216",
+          "type": "History",
+          "title": "Pre-arrival window inspection",
+          "date": "Oct 20 · 10:00 AM",
+          "body": "Synthetic inspection: bedroom window intact; frame and latch working."
+        },
+        {
+          "id": "POST-216",
+          "type": "Inspection",
+          "title": "Checkout window inspection",
+          "date": "Oct 23 · 11:30 AM",
+          "body": "Synthetic inspection: cracked bedroom pane. Photographs described in this record, not uploaded image files."
+        },
+        {
+          "id": "EST-216",
+          "type": "Estimate",
+          "title": "Glass repair estimate",
+          "date": "Oct 23 · 2:00 PM",
+          "body": "Coast Glass quotes $460 for replacement pane and fitting. No payment made."
+        },
+        {
+          "id": "MSG-216",
+          "type": "Guest message",
+          "title": "Guest account",
+          "date": "Oct 23 · 3:00 PM",
+          "body": "Simulated guest reports accidentally striking the pane with a suitcase. Outcome still requires review."
+        }
+      ]
+    },
+    {
+      "id": "CL-1046",
+      "property": "Redwood Retreat",
+      "address": "Aptos · Unit 16",
+      "guest": "Casey Park",
+      "stay": "Oct 21–23, 2026",
+      "title": "Rug cleaning request",
+      "status": "New report",
+      "inspected": false,
+      "approved": false,
+      "held": false,
+      "settlement": null,
+      "receipts": [],
+      "cost": 12500,
+      "missingBefore": true,
+      "lines": [
+        {
+          "id": "rug",
+          "name": "Professional rug cleaning",
+          "amount": 12500,
+          "preexisting": false,
+          "source": "EST-220 · Redwood Cleaning",
+          "note": "Cleaning quote available; timing and cause of stain remain unverified."
+        }
+      ],
+      "evidence": [
+        {
+          "id": "POST-220",
+          "type": "Inspection",
+          "title": "Stain reported after checkout",
+          "date": "Oct 23 · 12:00 PM",
+          "body": "Cleaner notes a rug stain. No condition record from before the stay is attached."
+        },
+        {
+          "id": "EST-220",
+          "type": "Estimate",
+          "title": "Cleaning quote",
+          "date": "Oct 24 · 8:30 AM",
+          "body": "Synthetic quote: $125. A quote establishes proposed cost, not when the damage happened or who caused it."
+        }
+      ]
+    }
+  ]
+}
