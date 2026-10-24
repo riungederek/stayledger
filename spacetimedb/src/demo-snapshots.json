@@ -1,0 +1,152 @@
+[
+  {
+    "case_id": "CL-1042",
+    "revision": 1,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":1,\"status\":\"reported\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 2,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":2,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 3,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":3,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 4,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":4,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 5,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":5,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 6,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":6,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 7,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":7,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 8,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":8,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 9,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":9,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 10,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":10,\"status\":\"ready_for_approval\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 11,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":11,\"status\":\"request_prepared\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 12,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":12,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 13,
+    "body": "{\"agreed_cents\":0,\"blockers\":[\"table:cause\"],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":13,\"status\":\"needs_evidence\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 14,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":14,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 15,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":15,\"status\":\"ready_for_approval\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 16,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":16,\"status\":\"request_prepared\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 17,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":17,\"status\":\"request_prepared\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 18,
+    "body": "{\"agreed_cents\":70000,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":70000,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":18,\"status\":\"awaiting_receipts\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 19,
+    "body": "{\"agreed_cents\":70000,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":50000,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":20000,\"requested_cents\":120000,\"revision\":19,\"status\":\"partially_received\"}"
+  },
+  {
+    "case_id": "CL-1042",
+    "revision": 20,
+    "body": "{\"agreed_cents\":70000,\"blockers\":[],\"case_id\":\"CL-1042\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v1\",\"proposed_cents\":90000,\"received_cents\":70000,\"requested_cents\":120000,\"revision\":20,\"status\":\"reconciled\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 1,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":1,\"status\":\"reported\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 2,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":2,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 3,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":3,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 4,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":4,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 5,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":5,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 6,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":6,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 7,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":7,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 8,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":8,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 9,
+    "body": "{\"agreed_cents\":0,\"blockers\":[],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":null,\"proposed_cents\":0,\"received_cents\":0,\"requested_cents\":120000,\"revision\":9,\"status\":\"evidence_review\"}"
+  },
+  {
+    "case_id": "CL-1043",
+    "revision": 10,
+    "body": "{\"agreed_cents\":0,\"blockers\":[\"sofa:inventory\"],\"case_id\":\"CL-1043\",\"hold\":false,\"needs_reassessment\":false,\"outstanding_cents\":0,\"policy_id\":\"verification-v2\",\"proposed_cents\":90000,\"received_cents\":0,\"requested_cents\":120000,\"revision\":10,\"status\":\"needs_evidence\"}"
+  }
+]
