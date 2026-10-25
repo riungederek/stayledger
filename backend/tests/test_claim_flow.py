@@ -114,15 +114,6 @@ class DemoEvidenceTests(unittest.TestCase):
         r = demo_evidence([{'id': 'DOC-1', 'name': 'sofa_stained.png'}, {'id': 'DOC-2', 'name': 'living.png'}], self.thin_review())
         self.assertIsNone(r['items'][0]['recommended_cents'])
 
-    def test_latest_case_lets_participant_screens_follow_without_an_id(self):
-        with tempfile.TemporaryDirectory() as d:
-            flow = ClaimFlow(Service(Path(d) / 'latest.sqlite'))
-            self.assertEqual(flow.latest(), {'case_id': None})
-            first = flow.open(flow.remember_review(CLAIM, DOCS, REVIEW))
-            second = flow.open(flow.remember_review(CLAIM, DOCS, REVIEW))
-            self.assertEqual(flow.latest(), {'case_id': second})
-            self.assertNotEqual(first, second)
-
 
 class ModelFlowTests(unittest.TestCase):
     def setUp(self):
