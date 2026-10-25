@@ -4,18 +4,30 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync(new URL('../build/Stayledger.html',import.meta.url),'utf8');
 const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 assert.doesNotMatch(code,/^import /m,'Standalone bundle must not import local modules');
-const app={innerHTML:''},toast={textContent:'',style:{}};
-let handler,onChange;
-const context=vm.createContext({Intl,structuredClone,console,setTimeout:()=>0,clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{querySelector:s=>s==='#app'?app:toast,addEventListener:(name,fn)=>{if(name==='click')handler=fn;else if(name==='change')onChange=fn;}}});
+const app={innerHTML:''},fields={},handlers={},stored={};
+const context=vm.createContext({Intl,console,Date,setTimeout:()=>0,
+  localStorage:{getItem:k=>stored[k]??null,setItem:(k,v)=>{stored[k]=v;}},
+  document:{querySelector:s=>s==='#app'?app:fields[s],getElementById:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}}});
 vm.runInContext(code,context);
-assert.match(app.innerHTML,/Claims desk/);assert.match(app.innerHTML,/Harbor Cottage/);assert.match(app.innerHTML,/Redwood Retreat/);
-function click(action,id,source){handler({target:{closest:()=>({dataset:{action,id,source}})}});}
-click('review');assert.match(app.innerHTML,/Proposed request corrected/);
-click('approve');click('settle');click('receipt',undefined,'guest');click('receipt',undefined,'platform');
-assert.match(app.innerHTML,/Reconciled/);assert.match(app.innerHTML,/\$700\.00/);
-assert.match(app.innerHTML,/Upload damage evidence/);assert.doesNotMatch(app.innerHTML,/Loading…/);
-onChange({target:{id:'evidence-files',files:[{name:'stain-1.jpg',size:204800},{name:'<quote>.pdf',size:10}]}});
-assert.match(app.innerHTML,/stain-1\.jpg/);assert.match(app.innerHTML,/&lt;quote&gt;\.pdf/);
-click('intake_submit');assert.match(app.innerHTML,/Loading…/);assert.match(app.innerHTML,/2 files received/);
-click('intake_clear');assert.doesNotMatch(app.innerHTML,/Loading…|stain-1/);
-console.log('PASS: generated HTML compiles, renders all sample cases, and completes review, approval, settlement and receipts.');
+const el=dataset=>({dataset,closest:sel=>{const k=sel.match(/\[data-([a-z]+)\]/)?.[1];return k&&dataset[k]!==undefined?{dataset,disabled:false}:null;}});
+const click=dataset=>handlers.click({target:el(dataset)});
+
+// New claim tab: upload area and validation before any agent call.
+assert.match(app.innerHTML,/Check a damage claim/);assert.match(app.innerHTML,/Drop files or click to choose/);
+assert.doesNotMatch(app.innerHTML,/Northstar|Claims desk|How it works/);
+handlers.input({target:{dataset:{item:'0',f:'name'},value:'Sofa arm <repair>'}});
+click({act:'run'});assert.match(app.innerHTML,/Each item needs a name and a dollar amount/);
+handlers.input({target:{dataset:{item:'0',f:'amount'},value:'450'}});
+click({act:'run'});assert.match(app.innerHTML,/Upload at least one evidence file/);
+assert.match(app.innerHTML,/Sofa arm &lt;repair&gt;/,'typed values survive re-render, escaped');
+
+// Past claims tab: samples, outcome recording, sample removal.
+click({tab:'past'});assert.match(app.innerHTML,/Past claims/);assert.match(app.innerHTML,/Broken microwave tray/);assert.match(app.innerHTML,/Sample/);
+assert.match(app.innerHTML,/Awaiting outcome/);
+click({act:'edit',id:'EX-04'});assert.match(app.innerHTML,/Amount received/);
+fields['#o-outcome']={value:'paid_guest'};fields['#o-received']={value:'abc'};
+click({act:'save-outcome',id:'EX-04'});assert.match(app.innerHTML,/Enter the amount received/);
+fields['#o-received']={value:'150'};click({act:'save-outcome',id:'EX-04'});
+assert.equal(JSON.parse(stored['stayledger-claims-v1']).find(c=>c.id==='EX-04').received,15000,'outcome stored in integer cents');
+click({act:'clear-samples'});assert.match(app.innerHTML,/No claims yet/);
+console.log('PASS: bundle renders both tabs, validates a new claim before calling the agent, and records outcomes in cents.');

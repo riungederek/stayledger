@@ -78,6 +78,12 @@ class PricingReviewerTests(unittest.TestCase):
         self.assertEqual(item['cited_documents'], ['DOC-1', 'DOC-2'])
         self.assertTrue(result['overpriced'])
 
+    def test_dollars_in_cents_field_are_corrected_only_when_the_document_proves_it(self):
+        comps = [component('Spot repair', 1, 250), component('Refinish', 300, 5), component('Made-up fee', 1, 99)]
+        item = review(FLOOR, [PHOTO, QUOTE], fake(extraction(finding(components=comps))))['items'][0]
+        self.assertEqual([l['unit_cents'] for l in item['estimate_lines']], [25000, 500, 99])
+        self.assertEqual(sum('corrected from the document' in f for f in item['flags']), 2)
+
     def test_depreciation_uses_reference_useful_life_and_cited_age(self):
         claim = {'items': [{'id': 'dw', 'name': 'Dishwasher', 'requested_cents': 90000}]}
         dep = {'applies': True, 'useful_life_key': 'dishwasher', 'item_age_years': 5, 'age_doc_id': 'DOC-2', 'reasoning': 'new unit'}
@@ -155,7 +161,7 @@ class PricingDemoServerTests(unittest.TestCase):
 
     def test_serves_page_and_runs_same_origin_review(self):
         c = HTTPConnection('127.0.0.1', self.port);c.request('GET', '/')
-        self.assertIn(b'Pricing review', c.getresponse().read())
+        self.assertIn(b'app.mjs', c.getresponse().read())
         self.assertEqual(self.post({'claim': {}, 'documents': [PHOTO]}, Origin=f'http://127.0.0.1:{self.port}'), (200, {'items': [], 'ok': 1}))
 
     def test_rejects_cross_origin_and_malformed_requests(self):

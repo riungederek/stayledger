@@ -1,10 +1,10 @@
-"""Local pricing-review demo: serves the upload page and runs the pricing reviewer.
+"""Local app server: serves the two-tab claims app and runs the pricing reviewer.
 
     ANTHROPIC_API_KEY=... python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
     PRICING_PROVIDER=ollama python -m stayledger.pricing_demo  (free local model; OLLAMA_MODEL to change it)
 
 Loopback only and unauthenticated: anyone on this machine can spend the API key, so run it
-only on a workstation. Uploads stay in memory and are sent only to the Claude API.
+only on a workstation. Uploads stay in memory and go only to the configured model (Claude API or local Ollama).
 """
 import argparse
 import json
@@ -16,8 +16,8 @@ from .agents.pricing_reviewer import OLLAMA_MODEL, review
 from .domain import DomainError
 
 PAGES = Path(__file__).resolve().parents[2] / 'frontend' / 'src'
-STATIC = {'/': ('pricing.html', 'text/html; charset=utf-8'), '/pricing.mjs': ('pricing.mjs', 'text/javascript'),
-          '/style.css': ('style.css', 'text/css')}
+STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.mjs': ('app.mjs', 'text/javascript'),
+          '/pricing.mjs': ('pricing.mjs', 'text/javascript'), '/style.css': ('style.css', 'text/css')}
 MAX_BODY = 40 * 1024 * 1024
 
 

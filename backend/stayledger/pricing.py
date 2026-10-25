@@ -7,6 +7,8 @@ capped at the published range, depreciation uses the reference useful-life table
 recommendation never exceeds what the host requested.
 """
 import json
+import re
+from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 from .domain import require
@@ -45,7 +47,12 @@ def quantity(value):
     return Fraction(str(value))
 
 
-def assess_item(item, finding, doc_ids, reference):
+def dollar_amounts(text):
+    """Every $-prefixed amount in a document, in cents."""
+    return {int(Decimal(m.replace(',', '')) * 100) for m in re.findall(r'\$\s?(\d[\d,]*(?:\.\d{1,2})?)', text)}
+
+
+def assess_item(item, finding, doc_ids, reference, doc_texts=None):
     """Turn one item's model finding into a checked, recomputed recommendation."""
     requested = item['requested_cents']
     flags, lines, cited = list(finding.get('flags', [])), [], set()
@@ -73,6 +80,13 @@ def assess_item(item, finding, doc_ids, reference):
         if type(unit) is not int or unit < 0:
             flags.append(f"Removed '{comp['description']}': unit price must be whole cents.")
             continue
+        text = (doc_texts or {}).get(doc) if comp['basis'] == 'document' else None
+        if text and unit:
+            amounts = dollar_amounts(text)
+            # Small models sometimes return dollars in a cents field; correct only when the cited document proves it.
+            if unit not in amounts and unit * 100 in amounts:
+                flags.append(f"'{comp['description']}': unit price read as {money(unit)} but {doc} says {money(unit * 100)}; corrected from the document.")
+                unit *= 100
         if comp['basis'] == 'benchmark':
             ceiling = benchmark_ceiling(reference['benchmarks'][bench])
             if ceiling is not None and unit > ceiling:
@@ -118,12 +132,12 @@ def assess_item(item, finding, doc_ids, reference):
             'evidence_requests': finding['evidence_requests'], 'explanation': finding['explanation']}
 
 
-def assess(claim, extraction, doc_ids, reference):
+def assess(claim, extraction, doc_ids, reference, doc_texts=None):
     findings = {f['item_id']: f for f in extraction['items']}
     items = []
     for item in claim['items']:
         if item['id'] in findings:
-            items.append(assess_item(item, findings[item['id']], set(doc_ids), reference))
+            items.append(assess_item(item, findings[item['id']], set(doc_ids), reference, doc_texts))
         else:
             items.append({'item_id': item['id'], 'name': item['name'], 'requested_cents': item['requested_cents'],
                           'recommended_cents': None, 'reduction_cents': None, 'verdict': 'insufficient_evidence',
