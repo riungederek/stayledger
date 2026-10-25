@@ -9,7 +9,8 @@ from stayledger.service import AGENT_ROLES, HUMAN_ONLY, ROLES, Service
 
 # Literal on purpose: adding a human-only command means adding it here and to HUMAN_ONLY.
 HUMAN_ONLY_COMMANDS = {'approve_request', 'record_settlement', 'activate_policy', 'rollback_policy', 'evaluate_policy',
-                       'import_bank_line', 'resolve_escalation', 'accept_lesson', 'propose_sandbox', 'activate_sandbox'}
+                       'import_bank_line', 'resolve_escalation', 'accept_lesson', 'propose_sandbox', 'activate_sandbox',
+                       'approve_message', 'record_reply'}
 SB1 = {'auto_match_ceiling_cents': 50000, 'max_fee_bps': 500,
        'agent_payers': ['guest', 'platform'], 'always_escalate': ['insurer', 'outgoing']}
 
@@ -33,7 +34,7 @@ class AgentContractTests(unittest.TestCase):
             self.assertLessEqual(spec.commands, ROLES[spec.role])
 
     def test_agents_never_hold_human_only_commands(self):
-        self.assertEqual(len(HUMAN_ONLY_COMMANDS), 10)
+        self.assertEqual(len(HUMAN_ONLY_COMMANDS), 12)
         self.assertLessEqual(HUMAN_ONLY_COMMANDS, HUMAN_ONLY)
         for spec in AGENTS.values():
             self.assertIn(spec.role, AGENT_ROLES, spec.name)

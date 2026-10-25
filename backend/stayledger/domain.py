@@ -97,7 +97,8 @@ def apply_event(state, event):
     if t == 'case_created':
         s = {**p, 'revision': 0, 'evidence_revision': 0, 'evidence': {}, 'rulings': {},
              'verification': None, 'approval': None, 'settlement': None, 'receipts': [],
-             'status': 'reported', 'hold': False, 'needs_reassessment': False, 'route_review': None}
+             'status': 'reported', 'hold': False, 'needs_reassessment': False, 'route_review': None,
+             'messages': [], 'replies': []}
     elif t == 'evidence_added':
         s['evidence'][p['id']] = p
         s['evidence_revision'] += 1
@@ -127,6 +128,15 @@ def apply_event(state, event):
     elif t == 'request_approved':
         s['approval'] = p
         s['status'] = 'request_prepared'
+    elif t == 'message_drafted':
+        s.setdefault('messages', []).append({**p, 'status': 'draft'})
+    elif t == 'message_approved':
+        m = next(m for m in s['messages'] if m['id'] == p['id'])
+        m.update(status='delivered', approved_by=p['by'])
+        if not s['settlement']:
+            s['status'] = 'awaiting_response'
+    elif t == 'reply_recorded':
+        s.setdefault('replies', []).append(p)
     elif t == 'hold_changed':
         s['hold'] = p['held']
     elif t == 'settlement_recorded':
@@ -136,6 +146,10 @@ def apply_event(state, event):
         s['receipts'].append(p)
         paid = sum(r['amount_cents'] + r.get('fee_cents', 0) for r in s['receipts'])
         s['status'] = 'reconciled' if paid == sum(s['settlement']['allocations'].values()) else 'partially_received'
+    if t in ('evidence_added', 'item_ruled', 'route_reviewed', 'verification_completed'):
+        for m in s.get('messages', []):  # new facts invalidate unsent drafts
+            if m['status'] == 'draft':
+                m['status'] = 'superseded'
     s['revision'] = event['revision']
     return s
 
