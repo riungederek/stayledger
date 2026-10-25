@@ -28,10 +28,32 @@ function newClaim(){const busy=run.status==='running';return `<div class="intro"
 <div class="runbar"><button class="primary" data-act="run" ${busy?'disabled':''}>${busy?'Reviewing…':'Review claim'}</button>${run.error?`<span class="err">${esc(run.error)}</span>`:''}</div>${result()}`;}
 
 function result(){
-  if(run.status==='running')return `<div class="card loading" role="status"><span class="spinner"></span><div><b>Loading…</b><p>The agent is reading ${docs.length} file${docs.length===1?'':'s'}. On a local model this can take a few minutes.</p></div></div>`;
+  if(run.status==='running')return crew();
   if(run.status!=='done')return '';
   return `<section class="result">${renderResult(run.result,new Map(docs.map(d=>[d.id,d.name])))}<div class="savebar">${run.saved?`<span class="ok">${icon('check-circle')}Saved to past claims</span>`:`<button class="primary" data-act="save">Save to past claims</button>`}<button data-act="reset">Start a new claim</button></div></section>`;
 }
+
+// While a review runs: the agent team passing the claim along. Only the pricing reviewer runs in this build.
+const CREW=[
+ {name:'Evidence investigator',short:'EI',tasks:()=>[`Reading ${docs.map(d=>d.id).join(', ')}`,'Comparing check-in and checkout','Flagging damage that was there before the stay'],hand:'findings, each with its source'},
+ {name:'Pricing reviewer',short:'PR',tasks:()=>[...run.claim.map(i=>`Pricing ${i.name}`),'Checking quotes against benchmarks','Recomputing a fair amount from cited lines'],hand:'a cited fair amount'},
+ {name:'Claims coordinator',short:'CC',tasks:()=>['Drafting the guest request','Citing a record for every sentence','Holding the draft for your approval'],hand:'the amount to expect'},
+ {name:'Finance agent',short:'FA',tasks:()=>['Setting up the expected payment','Ready to match it to the bank line'],hand:null}];
+const TICK=1700;let crewTimer=null;
+function crewAt(k){const steps=CREW.flatMap((a,i)=>a.tasks().map(t=>[i,t]));const [agent,task]=steps[k%steps.length];return {agent,task};}
+function crew(){const {agent,task}=crewAt(run.k||0);
+  return `<section class="crew" role="status" aria-label="Agents reviewing your claim"><div class="crewhead"><div><b>Your agents are reviewing the claim</b><p><span class="mono" id="crew-time">${clock()}</span> elapsed · a local model can take several minutes</p></div><span class="livedot" aria-hidden="true"></span></div>
+<ol class="agents">${CREW.map((a,i)=>`${i?`<li class="link ${i===agent?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${i===agent?'on':i<agent?'done':''}" data-agent="${i}"><span class="av">${a.short}</span><b>${a.name}</b><small>${i===agent?esc(task):i<agent?'Handed over':'Waiting'}</small></li>`).join('')}</ol>
+<ul class="handoffs">${(run.log||[]).map(l=>`<li>${l}</li>`).join('')}</ul>
+<p class="crewnote">This shows how the agents are meant to work together. In this build the pricing reviewer does the review; the other agents are not connected yet.</p></section>`;}
+function clock(){const t=Math.floor((Date.now()-(run.started||Date.now()))/1000);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;}
+function crewTick(){if(run.status!=='running')return;const before=crewAt(run.k).agent;run.k++;const {agent,task}=crewAt(run.k);
+  if(agent!==before&&CREW[before].hand)run.log=[...(run.log||[]).slice(-3),`<b>${CREW[before].name}</b> → <b>${CREW[agent].name}</b>: ${CREW[before].hand}`];
+  if(agent!==before&&agent===0)run.log=[...(run.log||[]).slice(-3),'Still working · going over the claim again'];
+  const el=document.querySelector('.crew');if(!el)return;
+  el.querySelectorAll('.agent').forEach((a,i)=>{a.className='agent '+(i===agent?'on':i<agent?'done':'');a.querySelector('small').textContent=i===agent?task:i<agent?'Handed over':'Waiting';});
+  el.querySelectorAll('.link').forEach((l,i)=>l.classList.toggle('on',i+1===agent));
+  el.querySelector('.handoffs').innerHTML=(run.log||[]).map(l=>`<li>${l}</li>`).join('');el.querySelector('#crew-time').textContent=clock();}
 
 function pastClaims(){const sum=f=>claims.reduce((n,c)=>n+(f(c)||0),0),pending=claims.filter(c=>c.outcome==='pending').length;
   return `<div class="intro"><h1>Past claims</h1><p>Damage claims you’ve issued and what came back.</p></div>
@@ -52,12 +74,12 @@ async function review(){
   const claim=items.map((it,n)=>({id:`item-${n+1}`,name:it.name.trim(),requested_cents:parseDollars(it.amount)})).filter(i=>i.name||i.requested_cents);
   if(!claim.length||claim.some(i=>!i.name||!i.requested_cents)){run={status:'idle',error:'Each item needs a name and a dollar amount, like 450 or 450.00.'};return render();}
   if(!docs.length){run={status:'idle',error:'Upload at least one evidence file.'};return render();}
-  run={status:'running'};render();
+  run={status:'running',claim,k:0,log:[],started:Date.now()};render();clearInterval(crewTimer);crewTimer=setInterval(crewTick,TICK);
   try{const res=await fetch('/api/pricing-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim:{items:claim,check_in:stay.check_in||undefined,check_out:stay.check_out||undefined,notes:stay.notes.trim()||undefined},documents:docs.map(({preview,...d})=>d)})});
     const body=await res.json().catch(()=>null);if(!body)throw new Error(OFFLINE);if(!res.ok)throw new Error(body.error||res.statusText);
     run={status:'done',result:body,claim};
   }catch(err){run={status:'idle',error:err.message==='Failed to fetch'?OFFLINE:err.message};}
-  render();
+  clearInterval(crewTimer);render();
 }
 
 function act(a,b){

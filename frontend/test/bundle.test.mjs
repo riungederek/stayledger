@@ -10,7 +10,8 @@ const idb={files:[{name:'sofa.jpg',type:'image/jpeg'}]},later=fn=>Promise.resolv
 const req=fn=>{const r={};later(()=>{r.result=fn();r.onsuccess?.();});return r;};
 const indexedDB={open:()=>req(()=>({transaction:()=>({objectStore:()=>({get:k=>req(()=>idb[k]),delete:k=>{later(()=>delete idb[k]);}})})}))};
 class FileReader{readAsDataURL(f){later(()=>{this.result='data:'+f.type+';base64,aGk=';this.onload();});}readAsText(f){later(()=>{this.result='';this.onload();});}}
-const context=vm.createContext({Intl,console,Date,Promise,setTimeout:()=>0,
+let tick;
+const context=vm.createContext({Intl,console,Date,Promise,setTimeout:()=>0,setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},fetch:()=>new Promise(()=>{}),
   localStorage:{getItem:k=>stored[k]??null,setItem:(k,v)=>{stored[k]=v;}},
   indexedDB,FileReader,
   document:{querySelector:s=>s==='#app'?app:fields[s],getElementById:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}}});
@@ -31,6 +32,12 @@ click({act:'run'});assert.match(app.innerHTML,/Each item needs a name and a doll
 handlers.input({target:{dataset:{item:'0',f:'amount'},value:'450'}});
 click({act:'run'});assert.match(app.innerHTML,/Upload at least one evidence file/);
 assert.match(app.innerHTML,/Sofa arm &lt;repair&gt;/,'typed values survive re-render, escaped');
+
+// Review claim: the agent team animation shows while the review runs.
+handlers.change({target:{id:'files',files:[{name:'tear.jpg',type:'image/jpeg'}],value:''}});await new Promise(r=>setTimeout(r,0));
+click({act:'run'});assert.match(app.innerHTML,/Your agents are reviewing the claim/);
+assert.match(app.innerHTML,/Evidence investigator/);assert.match(app.innerHTML,/Claims coordinator/);assert.match(app.innerHTML,/Finance agent/);
+assert.match(app.innerHTML,/Reading DOC-2/,'tasks name the uploaded files');assert.match(app.innerHTML,/not connected yet/);
 
 // Past claims tab: samples, outcome recording, sample removal.
 click({tab:'past'});assert.match(app.innerHTML,/Past claims/);assert.match(app.innerHTML,/Broken microwave tray/);assert.match(app.innerHTML,/Sample/);

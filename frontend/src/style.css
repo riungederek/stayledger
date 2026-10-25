@@ -78,12 +78,32 @@ main.wrap{padding-top:44px;padding-bottom:80px}
 .runbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:22px 0}
 .runbar button.primary{padding:16px 26px;font-size:15px}
 .err{color:var(--bad);font-size:13px;font-weight:600}
-.loading{display:flex;align-items:center;gap:16px}
-.loading b{font:700 16px var(--display)}
-.loading p{font-size:13px;margin-top:2px}
-.spinner{flex:none;width:24px;height:24px;border:2px solid var(--field);border-top-color:var(--forest);border-radius:50%;animation:spin .7s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2.4s}button{transition:none}}
+/* Review in progress: the agent team */
+.crew{background:var(--night);color:var(--paper);border-radius:20px;padding:24px 26px;overflow:hidden}
+.crewhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.crewhead b{font:800 20px var(--display);letter-spacing:-.6px;color:#fff}.crewhead p{color:#9fae9b;font-size:13px;margin-top:4px}
+.livedot{width:10px;height:10px;border-radius:50%;background:var(--acid);box-shadow:0 0 0 0 #d9fa7388;animation:live 1.6s infinite;flex:none;margin-top:8px}
+@keyframes live{70%{box-shadow:0 0 0 12px #d9fa7300}}
+.agents{list-style:none;padding:0;margin:26px 0 0;display:flex;align-items:flex-start}
+.agent{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;transition:opacity .4s}
+.agent .av{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--mono);background:#ffffff0d;border:1.5px solid #ffffff26;color:#9fae9b;transition:.4s}
+.agent b{font:700 14px var(--display);color:#c9d4c2}
+.agent small{font-size:12px;color:#7f8c7b;min-height:3em;max-width:180px;line-height:1.45}
+.agent.on .av{background:#a597ff26;border-color:#a597ff;color:#fff;animation:think 1.4s ease-in-out infinite}
+.agent.on b{color:#fff}.agent.on small{color:#ddd6ff;animation:fadein .4s}
+.agent.done .av{background:#d9fa7322;border-color:var(--acid);color:var(--acid)}
+@keyframes think{50%{box-shadow:0 0 0 8px #a597ff22,0 0 24px #a597ff55}}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}}
+.link{flex:0 0 44px;height:2px;margin-top:27px;background:#ffffff1a;position:relative;border-radius:2px}
+.link i{position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:var(--acid);opacity:0}
+.link.on i{animation:pass 1s ease-in-out}
+@keyframes pass{0%{left:0;opacity:1}100%{left:calc(100% - 8px);opacity:0}}
+.handoffs{list-style:none;padding:14px 0 0;margin:18px 0 0;border-top:1px solid #ffffff14;display:grid;gap:6px;font:12px var(--mono);color:#8f9c8b;min-height:5.5em}
+.handoffs li{animation:fadein .4s}.handoffs b{color:#ddd6ff;font-weight:500}
+.crewnote{font-size:12px;color:#7f8c7b;margin-top:14px}
+@media (max-width:767px){.agents{flex-direction:column;align-items:stretch;gap:0}.agent{flex-direction:row;text-align:left;gap:12px}.agent .av{width:40px;height:40px;font-size:11px;flex:none}.agent small{min-height:0;max-width:none}.agent>b{flex:none;width:9em}.link{flex:0 0 18px;width:2px;height:18px;margin:2px 0 2px 19px}.link.on i{animation:none}.crew{padding:20px}}
+
+@media (prefers-reduced-motion:reduce){.livedot,.agent.on .av,.link.on i{animation:none}button{transition:none}}
 
 /* Agent result (markup from pricing.mjs) */
 .result{display:grid;gap:14px}
