@@ -179,3 +179,21 @@ table.claims{width:100%;border-collapse:collapse;font-size:14px}
   .claims td.title,.claims td.act{grid-column:1/-1}
   .claims .editrow td{display:block;padding:14px 18px}
 }
+
+/* Live case panel and participant screens (caseflow.mjs, party.mjs) */
+.casecrew{margin-top:22px}.casecrew .agents{flex-wrap:wrap;row-gap:14px}
+.agent.k-host .av{border-style:dashed}.agent.k-party .av{border-radius:12px}
+.agent.k-host.on .av,.agent.k-party.on .av{background:#ffffff1a;border-color:#fff;animation:none}
+.moneyrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.moneyrow>div{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.moneyrow span{display:block;font-size:12px;color:var(--muted)}.moneyrow b{font:800 20px var(--display)}
+.caseacts{flex-wrap:wrap;align-items:center}.caseacts p{margin:0}
+.btnlink{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:100px;padding:10px 18px;font:600 13px var(--sans);background:var(--white)}
+.btnlink:hover{background:#eef1e5}
+.thread{margin-top:14px}.msg{border-top:1px solid var(--line);padding:12px 0}.msg:first-of-type{border-top:0}
+.reply{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f2f4ec;font-size:13px}
+.narrow{max-width:720px;padding-top:36px}.party .partybody{font-size:15px;line-height:1.6;margin:10px 0 16px}
+.partyamt{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:12px}
+.partyamt span{color:var(--muted);font-size:13px}.partyamt b{font:800 32px var(--display)}
+.partyact{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}.partyact p{margin:0}
+@media(max-width:760px){.moneyrow{grid-template-columns:1fr 1fr}}

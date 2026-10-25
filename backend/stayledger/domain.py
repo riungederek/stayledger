@@ -132,9 +132,13 @@ def apply_event(state, event):
         s.setdefault('messages', []).append({**p, 'status': 'draft'})
     elif t == 'message_approved':
         m = next(m for m in s['messages'] if m['id'] == p['id'])
-        m.update(status='delivered', approved_by=p['by'])
+        m.update(status='held' if m.get('hold') else 'delivered', approved_by=p['by'])
         if not s['settlement']:
             s['status'] = 'awaiting_response'
+    elif t == 'message_released':
+        for m in s['messages']:
+            if m['id'] in p['ids']:
+                m['status'] = 'delivered'
     elif t == 'reply_recorded':
         s.setdefault('replies', []).append(p)
     elif t == 'hold_changed':
@@ -148,7 +152,7 @@ def apply_event(state, event):
         s['status'] = 'reconciled' if paid == sum(s['settlement']['allocations'].values()) else 'partially_received'
     if t in ('evidence_added', 'item_ruled', 'route_reviewed', 'verification_completed'):
         for m in s.get('messages', []):  # new facts invalidate unsent drafts
-            if m['status'] == 'draft':
+            if m['status'] in ('draft', 'held'):
                 m['status'] = 'superseded'
     s['revision'] = event['revision']
     return s

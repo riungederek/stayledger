@@ -46,6 +46,20 @@ def draft_guest_request(service, case_id, run_id=None):
     return {'run_id': agent.run_id, 'message': r['case']['messages'][-1], 'trace': agent.trace}
 
 
+def draft_platform_fallback(service, case_id, run_id=None):
+    """Same amount and evidence as the guest request, held until the guest declines. The host approves it up front."""
+    agent = AgentRun(service, AGENTS['claims_coordinator'], run_id)
+    case = agent.read_case(case_id)['case']
+    amount, sources = case['approval']['amount_cents'], _sources(case)
+    body = (f"Host damage claim for {case['property']} (case {case_id}). Damage found at checkout and not present at "
+            f"check-in: {_items(case)}. Requested reimbursement: {money(amount)} USD. Supporting records: "
+            f"{', '.join(sources)}. The guest was asked first and declined to pay. Pre-existing damage is excluded.")
+    r = agent.submit(Proposal(case_id, case['revision'], 'draft_message',
+                              {'to': 'platform', 'body': body, 'amount_cents': amount, 'sources': sources, 'hold': 'until_guest_refuses'},
+                              f'Draft Airbnb fallback for {money(amount)}, held until the guest declines', tuple(Citation(s) for s in sources)))
+    return {'run_id': agent.run_id, 'message': r['case']['messages'][-1], 'trace': agent.trace}
+
+
 def classify(text, provider=None):
     if provider is not None:
         try:
@@ -63,7 +77,7 @@ def handle_reply(service, case_id, provider=None, run_id=None):
     guest_ids = {m['id'] for m in case['messages'] if m['to'] == 'guest'}
     reply = next((r for r in reversed(case['replies']) if r['message_id'] in guest_ids), None)
     require(reply, 'No guest reply yet')
-    stance = classify(reply['text'], provider)
+    stance = reply.get('stance') or classify(reply['text'], provider)  # a button press is explicit; free text is classified
     out = {'run_id': agent.run_id, 'reply': reply['id'], 'stance': stance, 'trace': agent.trace}
     if stance == 'agreed':
         return {**out, 'next': 'Guest agreed. The finance agent will match the payment when it reaches the bank.'}

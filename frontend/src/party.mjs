@@ -1,0 +1,36 @@
+import {money,esc} from './pricing.mjs';
+// Simulated guest and Airbnb screens. Every button is a recorded backend command; this page only reads what was delivered to it.
+const q=new URLSearchParams(location.search),id=q.get('case')||'',as=q.get('as')==='airbnb'?'airbnb':'guest';
+const WHO={guest:{title:'Guest inbox',tag:'Simulated guest screen',empty:'No request yet. The host has not sent anything.'},
+ airbnb:{title:'Airbnb resolution desk',tag:'Simulated Airbnb screen · not connected to Airbnb',empty:'No claim received. A claim arrives here only if the guest declines.'}}[as];
+let view=null,error='',busy=false;
+const icon=n=>`<i class="ph ph-${n}" aria-hidden="true"></i>`;
+async function call(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({error:'The HostMortem app server is not running.'}));if(!r.ok)throw Error(j.error||r.statusText);return j;}
+let shown='';
+async function load(){try{view=await call(`/api/cases/${encodeURIComponent(id)}?as=${as}`);error='';}catch(e){error=e.message;}
+  const now=JSON.stringify([view,error,busy]);if(now!==shown){shown=now;render();}}  // redraw only on change, so a click is never lost
+async function act(kind,stance){busy=true;render();
+  try{if(kind==='respond')view=await call(`/api/cases/${encodeURIComponent(id)}/respond`,{as,stance});
+    if(kind==='pay'||(as==='airbnb'&&stance==='agreed'))view=await call(`/api/cases/${encodeURIComponent(id)}/pay`,{as});error='';}
+  catch(e){error=e.message;}busy=false;render();}
+function body(){
+  if(!id)return '<div class="card"><p>Open this screen from the host dashboard so it knows which case to show.</p></div>';
+  if(!view)return `<div class="card"><p>${error?esc(error):'Loading…'}</p></div>`;
+  const m=view.messages.at(-1);if(!m)return `<div class="card"><p>${WHO.empty}</p></div>`;
+  const r=view.replies.find(x=>x.message_id===m.id&&x.stance),dis=busy?'disabled':'';
+  let actions;
+  if(view.paid)actions=`<p class="ok">${icon('check-circle')} ${as==='guest'?'Payment sent. The host’s dashboard now shows it as received.':'Payout sent. The host’s dashboard now shows it as received.'}</p>`;
+  else if(!r)actions=as==='guest'
+    ?`<button class="primary" data-act="respond" data-stance="agreed" ${dis}>${icon('check')}Agree to pay ${money(m.amount_cents)}</button><button data-act="respond" data-stance="refused" ${dis}>${icon('x')}Disagree</button>`
+    :`<button class="primary" data-act="respond" data-stance="agreed" ${dis}>${icon('paper-plane-tilt')}Approve and send ${money(m.amount_cents)}</button><button data-act="respond" data-stance="refused" ${dis}>Decline</button>`;
+  else if(r.stance==='agreed')actions=`<p class="small">You agreed to pay ${money(view.owes_cents)}.</p><button class="primary" data-act="pay" ${dis}>${icon('currency-dollar')}Send money · ${money(view.owes_cents)}</button>`;
+  else actions=`<p class="small">${as==='guest'?'You declined. The host’s agents may take this to Airbnb.':'You declined this claim.'}</p>`;
+  return `<section class="card party"><div class="lbl">${as==='guest'?`From the host of ${esc(view.property)}`:`Host claim · case ${esc(view.case_id)}`}</div>
+<p class="partybody">${esc(m.body)}</p><div class="partyamt"><span>Amount</span><b>${money(m.amount_cents)}</b></div>
+<div class="small">Supporting records: ${m.sources.map(s=>`<span class="tag">${esc(s)}</span>`).join(' ')}</div>
+<div class="partyact">${actions}</div>${error?`<p class="err">${esc(error)}</p>`:''}</section>`;}
+function render(){document.querySelector('#app').innerHTML=`<header class="top"><div class="wrap"><span class="brand">${as==='guest'?icon('user'):icon('buildings')}<span>${WHO.title}</span></span><span class="home">${WHO.tag}</span></div></header>
+<main class="wrap narrow"><div class="intro"><h1>${as==='guest'?'Your stay':'Claims received'}</h1><p>Case ${esc(id)}. Buttons here are recorded on the case, and the host’s agents react on their own.</p></div>${body()}</main>`;}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b.dataset.stance);});
+render();load();setInterval(()=>{if(!busy)load();},1500);
