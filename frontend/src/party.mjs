@@ -21,7 +21,7 @@ function body(){
   const m=view?.messages.at(-1),r=m&&view.replies.find(x=>x.message_id===m.id&&x.stance),paid=view?.paid;
   const can={agree:m&&!r&&!busy,disagree:m&&!r&&!busy,pay:m&&!paid&&!busy&&(as==='airbnb'?!r:r?.stance==='agreed')};
   const btn=(k,label,ic,primary)=>`<button class="${primary?'primary':''}" data-act="${k}" ${can[k]?'':'disabled'}>${icon(ic)}${label}</button>`;
-  const status=!m?WHO.wait:paid?(as==='guest'?'Payment sent. The host’s dashboard now shows it as received.':'Payout sent. The host’s dashboard now shows it as received.')
+  const status=!m?(view?.settled_elsewhere?(as==='airbnb'?'The guest agreed to pay the host directly. Nothing for Airbnb on this case.':WHO.wait):WHO.wait):paid?(as==='guest'?'Payment sent. The host’s dashboard now shows it as received.':'Payout sent. The host’s dashboard now shows it as received.')
     :!r?(as==='guest'?'Do you agree to pay this amount?':'The guest disagreed, so the host is asking you to pay.')
     :r.stance==='agreed'?`You agreed. Send ${money(view.owes_cents)} to finish.`:as==='guest'?'You disagreed. The host’s agents will take this to Airbnb.':'You declined this claim.';
   const buttons=as==='guest'?btn('agree','Agree','check',true)+btn('disagree','Disagree','x')+btn('pay','Send money','currency-dollar',true)

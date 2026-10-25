@@ -211,6 +211,7 @@ class ClaimFlow:
                     'messages': [{k: m[k] for k in ('id', 'body', 'amount_cents', 'sources')} for m in mine],
                     'replies': [r for r in replies if r['message_id'] in ids],
                     'owes_cents': st.get('allocations', {}).get(to, 0),
+                    'settled_elsewhere': bool(st) and to not in st.get('allocations', {}),  # someone else is paying
                     'paid': any(r['payer'] == to for r in c['receipts'])}
         found = {x['item_id']: x for x in v.get('findings', [])}
         return {'case_id': case_id, 'status': c['status'], 'property': c['property'], 'revision': c['revision'],

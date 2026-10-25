@@ -39,7 +39,7 @@ def run(service, case_id, provider=None, run_id=None):
     if provider is not None:
         try:
             summary = provider.complete(SYSTEM, f'findings:\n<<<{template}>>>', SCHEMA)['summary'].strip() or template
-            written_by = getattr(provider, 'model', 'model') if summary != template else 'template'
+            written_by = (getattr(provider, 'last_model', None) or getattr(provider, 'model', None) or 'model') if summary != template else 'template'
         except (DomainError, KeyError, TypeError, AttributeError):
             summary, written_by = template, 'template (model unavailable)'
     return {'run_id': agent.run_id, 'proposed_cents': v['proposed_cents'], 'ready': v['ready'],
