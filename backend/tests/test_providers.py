@@ -1,11 +1,14 @@
-"""Offline provider tests: a fake Ollama HTTP server. No network, no keys."""
+"""Offline provider tests: a fake Ollama HTTP server and a fake `claude` CLI. No network, no keys, no real Claude usage."""
 import json
 import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
-from stayledger.agents import OllamaProvider, get_provider
+import stat
+import sys
+import tempfile
+from stayledger.agents import ClaudeCodeProvider, OllamaProvider, get_provider
 from stayledger.domain import DomainError
 
 SCHEMA = {'type': 'object', 'properties': {'amount_cents': {'type': 'integer'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}},
@@ -51,11 +54,59 @@ class OllamaProviderTests(unittest.TestCase):
         with self.assertRaisesRegex(DomainError, 'ollama serve'): provider.complete('s', 'p', SCHEMA)
 
 
+FAKE_CLAUDE = '''#!{python}
+import json, sys
+msg = json.loads(sys.stdin.readline())
+args = sys.argv
+json.dump({{'argv': args, 'cwd': __import__('os').getcwd(), 'content': msg['message']['content']}}, open({log!r}, 'w'))
+print(json.dumps({{'type': 'system', 'subtype': 'init'}}))
+print(json.dumps({{'type': 'result', 'subtype': {subtype!r}, 'is_error': {is_error}, 'result': 'done',
+                   'structured_output': {out}, 'modelUsage': {{'claude-small': {{'outputTokens': 5}}, 'claude-test': {{'outputTokens': 300}}}}}}))
+'''
+
+
+class ClaudeCodeProviderTests(unittest.TestCase):
+    def fake(self, out='{"amount_cents": 90000, "sources": ["MAINT-088"]}', subtype='success', is_error=False):
+        self.dir = tempfile.mkdtemp()
+        self.log = os.path.join(self.dir, 'call.json')
+        path = os.path.join(self.dir, 'claude')
+        with open(path, 'w') as f:
+            f.write(FAKE_CLAUDE.format(python=sys.executable, log=self.log, subtype=subtype, is_error=is_error, out=out))
+        os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+        return ClaudeCodeProvider(binary=path)
+
+    def test_runs_headless_without_tools_hooks_or_project_files(self):
+        provider = self.fake()
+        self.assertEqual(provider.complete('sys', 'case text', SCHEMA), {'amount_cents': 90000, 'sources': ['MAINT-088']})
+        call = json.load(open(self.log))
+        argv = call['argv']
+        self.assertIn('-p', argv)
+        self.assertEqual(json.loads(argv[argv.index('--json-schema') + 1]), SCHEMA)
+        self.assertEqual(json.loads(argv[argv.index('--settings') + 1]), {'disableAllHooks': True})
+        self.assertIn('--strict-mcp-config', argv)
+        self.assertIn('Bash', argv[argv.index('--disallowedTools') + 1:])
+        self.assertNotIn('CalHack', call['cwd'])  # runs in an empty folder, away from CLAUDE.md and the repo
+        self.assertEqual(call['content'], [{'type': 'text', 'text': 'case text'}])
+        self.assertEqual(provider.last_model, 'claude-test')
+
+    def test_failures_and_bad_output_raise_domain_errors(self):
+        with self.assertRaisesRegex(DomainError, 'Claude Code failed'):
+            self.fake(subtype='error_max_turns', is_error=True).complete('s', 'p', SCHEMA)
+        with self.assertRaisesRegex(DomainError, 'missing fields'):
+            self.fake(out='{"amount_cents": 1}').complete('s', 'p', SCHEMA)
+        missing = ClaudeCodeProvider()
+        missing.binary = None  # as if `claude` were not installed
+        with self.assertRaisesRegex(DomainError, 'Claude Code CLI not found'):
+            missing.complete('s', 'p', SCHEMA)
+
+
 class ProviderSelectionTests(unittest.TestCase):
-    def test_default_is_ollama_and_env_switches(self):
+    def test_default_is_claude_code_and_env_switches(self):
         with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsInstance(get_provider(), ClaudeCodeProvider)
+        with mock.patch.dict(os.environ, {'STAYLEDGER_MODEL_PROVIDER': 'ollama'}):
             self.assertIsInstance(get_provider(), OllamaProvider)
-        with mock.patch.dict(os.environ, {'STAYLEDGER_MODEL_PROVIDER': 'claude'}):
+        with mock.patch.dict(os.environ, {'STAYLEDGER_MODEL_PROVIDER': 'gpt'}):
             with self.assertRaisesRegex(DomainError, 'Unknown model provider'): get_provider()
 
 

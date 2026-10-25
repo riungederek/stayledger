@@ -20,7 +20,7 @@ backend/stayledger/        Python package, stdlib only (source of truth)
   finance_demo.py          deterministic finance-agent scenario (recorded model; --live uses the provider)
   agents/contracts.py      AgentSpec, Proposal, Citation, AGENTS registry
   agents/runtime.py        AgentRun: bounded, traced, goes through Service.command
-  agents/providers.py      model provider: local Ollama, structured JSON out
+  agents/providers.py      model providers: local Claude Code CLI (default) or Ollama, structured JSON out
   agents/finance_agent.py  finance agent: books bank lines code would match, escalates the rest, proposes lessons
   agents/evidence_investigator.py  runs the evidence gates, cites sources, flags pre-existing damage for a human
   agents/claims_coordinator.py     drafts guest/platform messages, reads replies (stance only), never sends
@@ -44,31 +44,31 @@ Run from the directory shown. Run the tests for every area you touched before yo
 | Agent demo (narrated) | `cd backend && python -m stayledger.agent_demo --db /tmp/agents.sqlite` (new DB each run; `--live` uses the model) |
 | Finance demo | `cd backend && python -m stayledger.finance_demo --db /tmp/finance.sqlite` (new DB each run) |
 | Backend API | `cd backend && python -m stayledger.server --db demo.sqlite` (needs `STAYLEDGER_TOKENS`, see backend/README.md) |
-| App: landing page at /, dashboard at /index.html, all agents (local Ollama) | `cd backend && python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (prints any missing Ollama model at startup) |
+| App: landing page at /, dashboard at /index.html, all agents | `cd backend && python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (Claude Code by default; `--provider ollama` for local models) |
 | Frontend dev server (static; no agent) | `cd frontend && npm start` → http://localhost:4173 |
 | Frontend tests | `cd frontend && npm test` |
 | SpacetimeDB tests | `cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test` |
 
 ## Model providers (LLM setup)
 
-**Team decision (Oct 25, 2026): Ollama only, on the presenter's MacBook.** The dashboard, the guest/Airbnb screens and every agent run on localhost. There is no cloud model and no API key; the Claude code paths were removed.
+**Team decision (Oct 25, 2026): Claude through the local Claude Code CLI**, on the presenter's MacBook. The app server calls `claude -p` headless (no tools, no hooks, no MCP servers, no saved session, schema-checked JSON) using the signed-in claude.ai account: **no API key, usage counts against that Claude plan, and prompts and photos go to Anthropic.** Ollama stays available as a fully local alternative.
 
-Agents call a model only through `stayledger.agents.get_provider()` (or the `OllamaProvider` the app server passes in). Each provider has one method, `complete(system, prompt, schema) -> dict`, which returns a single JSON object that matches `schema`. Turn that dict into a `Proposal`; never act on raw model text. A model failure falls back to a template or an escalation, never a guess.
+Agents call a model only through `stayledger.agents.get_provider()` (or the provider the app server passes in). Each provider has one method, `complete(system, prompt, schema) -> dict`, which returns a single JSON object that matches `schema`. Turn that dict into a `Proposal`; never act on raw model text. A model failure falls back to a template or an escalation, never a guess.
 
-| Setting (env var) | Default | Used by |
+| Setting | Default | Notes |
 | --- | --- | --- |
-| `OLLAMA_MODEL` | `qwen3-vl:8b` | Pricing reviewer (reads photos, so it needs a vision model) |
-| `STAYLEDGER_OLLAMA_MODEL` | `qwen3:14b` | Evidence investigator, claims coordinator, finance agent, policy agent |
-| `STAYLEDGER_OLLAMA_URL` / `OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama server |
+| `--provider` / `STAYLEDGER_MODEL_PROVIDER` | `claude_code` | `claude_code` or `ollama` (app server flag or env var) |
+| `STAYLEDGER_CLAUDE_MODEL` | CLI default | Optional `--model` for Claude Code |
+| `OLLAMA_MODEL` | `qwen3-vl:8b` | Ollama only: pricing reviewer (photos need a vision model; no PDFs) |
+| `STAYLEDGER_OLLAMA_MODEL` | `qwen3:14b` | Ollama only: the other agents |
 
 ```sh
-brew install ollama          # or the installer from ollama.com
-ollama serve                 # leave running (the macOS app starts it for you)
-ollama pull qwen3-vl:8b      # ~6 GB, pricing reviewer
-ollama pull qwen3:14b        # ~9 GB, the other agents
+claude                                             # once: sign in with claude.ai (Claude Code)
+cd backend && python -m stayledger.pricing_demo    # http://127.0.0.1:4183, every agent on Claude
+cd backend && python -m stayledger.pricing_demo --provider ollama   # fully local: ollama serve + both models pulled
 ```
 
-Tests never call a real model: `tests/test_providers.py` uses a fake Ollama server and agent tests use fake models. Keep it that way, so CI needs no network.
+Tests never call a real model: `tests/test_providers.py` uses a fake Ollama server and a fake `claude` CLI, and agent tests use fake models. Keep it that way, so CI needs no network and no Claude usage.
 
 ## Non-negotiable invariants
 
@@ -110,7 +110,7 @@ Changing any of these needs explicit team agreement, not an agent's judgment.
 
 ## Status (keep current)
 
-- Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan), model provider (local Ollama only), finance agent MVP (stage 4, one payer per case: bank-line import, sandbox limits, escalations, lessons that narrow on contradiction, plain-language decision stories).
+- Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan), model providers (local Claude Code CLI by default, Ollama optional), finance agent MVP (stage 4, one payer per case: bank-line import, sandbox limits, escalations, lessons that narrow on contradiction, plain-language decision stories).
 - Built (demo): two-tab app (`frontend/src/app.mjs`). New claim: the pricing reviewer (`agents/pricing_reviewer.py` + `pricing.py`) reads uploaded photos/PDFs/text and code recomputes a cited fair amount. Past claims: issued claims and outcomes; claims opened as cases refresh their outcome and received amount from the backend.
 - Built (shallow, for the demo): evidence investigator (gates + citations + pre-existing flags) and claims coordinator (guest request, reply stance, platform claim). Messages are human-approved drafts delivered in-app only (`draft_message` → `approve_message` → `record_reply`).
 - Built (demo): policy agent (`agents/policy_agent.py`) runs only after a case's agreed money is received, reviews the closed case with the model, and proposes at most `require_inventory` (only after a human correction) for a separate policy owner.

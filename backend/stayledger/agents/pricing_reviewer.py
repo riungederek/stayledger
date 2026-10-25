@@ -1,5 +1,5 @@
-"""Pricing reviewer: reads host evidence (photos, receipts, quotes) with a local Ollama vision model and
-proposes a fair damage amount for human review.
+"""Pricing reviewer: reads host evidence (photos, receipts, quotes) with Claude through the local Claude Code CLI
+(default) or a local Ollama vision model, and proposes a fair damage amount for human review.
 
 Division of labour (docs/agent-architecture-plan.md, section 5 "Code performs arithmetic"):
   model    -> classifies each document, describes the damage it can see, extracts quoted
@@ -13,7 +13,8 @@ rule (AGENTS.md). build_request keeps a provider-neutral shape that to_ollama tr
 sent as attachments, never as instructions, and nothing they say can change amounts,
 recipients or payment details.
 
-Local models cannot read PDFs: upload photos or text. OLLAMA_MODEL picks the vision model.
+STAYLEDGER_MODEL_PROVIDER picks claude_code (default) or ollama. Local Ollama models cannot read PDFs; Claude can.
+OLLAMA_MODEL picks the Ollama vision model.
 """
 import json
 import os
@@ -188,8 +189,18 @@ def call_ollama(body, timeout=900):
             'usage': {'input_tokens': r.get('prompt_eval_count'), 'output_tokens': r.get('eval_count')}}
 
 
+def call_claude_code(body, provider=None):
+    """Send the same request to Claude through the local Claude Code CLI (photos and PDFs included)."""
+    from .providers import ClaudeCodeProvider
+    provider = provider or ClaudeCodeProvider()
+    content = [{k: v for k, v in block.items() if k != 'cache_control'} for block in body['messages'][0]['content']]
+    out = provider.run(body['system'][0]['text'], content, OUTPUT_SCHEMA)
+    return {'model': f"claude-code/{getattr(provider, 'last_model', 'claude')}", 'stop_reason': 'end_turn',
+            'content': [{'type': 'text', 'text': json.dumps(out)}], 'usage': {}}
+
+
 def default_client():
-    return call_ollama
+    return call_ollama if os.environ.get('STAYLEDGER_MODEL_PROVIDER', 'claude_code') == 'ollama' else call_claude_code
 
 
 def parse_response(response):

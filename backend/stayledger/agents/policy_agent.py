@@ -46,7 +46,7 @@ def review(service, case_id, provider=None, run_id=None):
             r = provider.complete(SYSTEM, f'case {case_id}:\n<<<{facts(c, f)}>>>', SCHEMA)
             require(r.get('proposal') in ('no_change', 'require_inventory'), 'Model proposal outside the schema')
             out.update(lesson=str(r['lesson'])[:300], reason=str(r['reason'])[:300], proposal=r['proposal'],
-                       written_by=getattr(provider, 'model', 'model'))
+                       written_by=(getattr(provider, 'last_model', None) or getattr(provider, 'model', None) or 'model'))
         except (DomainError, KeyError, TypeError, AttributeError):
             pass
     if out['proposal'] == 'require_inventory':

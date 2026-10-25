@@ -38,7 +38,7 @@ def _write(provider, task, facts, template, allowed):
     amounts = {a.replace(' ', '').replace('USD', '') for a in AMOUNT.findall(body)}
     ok = (40 <= len(body) <= 1200 and allowed[0] in body and amounts <= set(allowed)
           and not re.search(r'https?://|www\.|@|\bwire\b|\bbank account\b|[\[\]{}<>]', body, re.I))
-    return (body, getattr(provider, 'model', 'model')) if ok else (template, 'template (model text failed checks)')
+    return (body, (getattr(provider, 'last_model', None) or getattr(provider, 'model', None) or 'model')) if ok else (template, 'template (model text failed checks)')
 
 
 def _allowed(case, amount):

@@ -1,20 +1,21 @@
-"""Local app server: landing page, claims dashboard, guest/Airbnb screens, and every agent, all on this machine.
+"""Local app server: landing page, claims dashboard, guest/Airbnb screens, and every agent.
 
-    ollama serve   # leave running (the macOS app starts it for you)
-    ollama pull qwen3-vl:8b && ollama pull qwen3:14b
-    python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
+    python -m stayledger.pricing_demo                     # Claude through the local Claude Code CLI (default)
+    python -m stayledger.pricing_demo --provider ollama   # local Ollama: qwen3-vl:8b for photos, qwen3:14b for agents
 
-All models run in local Ollama: the pricing reviewer reads photos with OLLAMA_MODEL (default qwen3-vl:8b); the
-investigator, coordinator, finance and policy agents use STAYLEDGER_OLLAMA_MODEL (default qwen3:14b). Loopback only and
-unauthenticated, so run it only on a workstation. Uploads stay in memory and go only to local Ollama.
+With Claude Code, every agent and the photo review run through your signed-in claude.ai account: no API key, usage
+counts against that plan, and prompts and photos go to Anthropic. With Ollama nothing leaves the machine. The server is
+loopback only and unauthenticated, so run it only on a workstation.
 """
 import argparse
 import json
+import os
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import urlopen
-from .agents import OllamaProvider
+from .agents import get_provider
 from .agents.pricing_reviewer import OLLAMA_MODEL, OLLAMA_URL, review
 from .claim_flow import ClaimFlow, demo_evidence, safe
 from .domain import DomainError
@@ -105,18 +106,30 @@ def make_handler(reviewer=review, flow=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser();parser.add_argument('--port', type=int, default=4183)
     parser.add_argument('--db', default='hostmortem.sqlite', help='case database for opened claims (kept between runs)')
+    parser.add_argument('--provider', choices=['claude_code', 'ollama'], default=os.environ.get('STAYLEDGER_MODEL_PROVIDER', 'claude_code'),
+                        help='claude_code: the local Claude Code CLI and your claude.ai login (default); ollama: local models')
     args = parser.parse_args()
-    agents = OllamaProvider()
+    os.environ['STAYLEDGER_MODEL_PROVIDER'] = args.provider  # the pricing reviewer reads the same switch
+    agents = get_provider(args.provider)
     http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(flow=ClaimFlow(Service(args.db), agents)))
-    print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; every model runs in local Ollama)', flush=True)
-    print(f'  pricing reviewer: {OLLAMA_MODEL} · other agents: {agents.model}', flush=True)
-    try:  # say up front what is missing, instead of failing on the first click
-        tags = json.loads(urlopen(OLLAMA_URL.replace('/api/chat', '/api/tags'), timeout=3).read())
-        have = {m['name'] for m in tags.get('models', [])} | {m['name'].removesuffix(':latest') for m in tags.get('models', [])}
-        for need in sorted({OLLAMA_MODEL, agents.model} - have):
-            print(f'  missing model {need}: run `ollama pull {need}`', flush=True)
-    except OSError:
-        print('  Ollama is not running: start the Ollama app or run `ollama serve`', flush=True)
+    print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only)', flush=True)
+    if args.provider == 'claude_code':  # say up front what is missing, instead of failing on the first click
+        print('  every agent uses Claude through the local Claude Code CLI (your claude.ai login; prompts and photos go to Anthropic)', flush=True)
+        try:
+            status = json.loads(subprocess.run([agents.binary or 'claude', 'auth', 'status'], capture_output=True, text=True, timeout=20).stdout)
+            if not status.get('loggedIn'):
+                print('  Claude Code is not signed in: run `claude` once and log in', flush=True)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            print('  Claude Code CLI not found or not responding: install it, or use --provider ollama', flush=True)
+    else:
+        print(f'  every model runs in local Ollama: pricing reviewer {OLLAMA_MODEL} · other agents {agents.model}', flush=True)
+        try:
+            tags = json.loads(urlopen(OLLAMA_URL.replace('/api/chat', '/api/tags'), timeout=3).read())
+            have = {m['name'] for m in tags.get('models', [])} | {m['name'].removesuffix(':latest') for m in tags.get('models', [])}
+            for need in sorted({OLLAMA_MODEL, agents.model} - have):
+                print(f'  missing model {need}: run `ollama pull {need}`', flush=True)
+        except OSError:
+            print('  Ollama is not running: start the Ollama app or run `ollama serve`', flush=True)
     try:http.serve_forever()
     except KeyboardInterrupt:pass
     finally:http.server_close()
