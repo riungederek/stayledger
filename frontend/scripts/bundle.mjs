@@ -10,3 +10,5 @@ fs.writeFileSync(new URL('Stayledger.html',out),html);
 // The explainer is already self-contained; only its links back to the app change name.
 fs.writeFileSync(new URL('how-it-works.html',out),read('how-it-works.html').replaceAll('href="index.html"','href="Stayledger.html"'));
 console.log('Standalone app created: frontend/build/Stayledger.html (+ how-it-works.html)');
+
+fs.writeFileSync(new URL('landing.html',out),read('landing.html').replaceAll('href="index.html"','href="Stayledger.html"'));
