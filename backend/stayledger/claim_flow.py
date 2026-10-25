@@ -20,7 +20,32 @@ LIMITS = {'auto_match_ceiling_cents': 1000000, 'max_fee_bps': 500, 'agent_payers
           'always_escalate': ['insurer', 'outgoing']}
 
 
+DEMO_PAIR = {'sofa_stained', 'sofa_clean'}  # the hackathon demo photos; there is no receipt in the demo
+
+
 def money(c): return f'${c / 100:,.2f}'
+
+
+def demo_evidence(documents, result):
+    """Demo rule, labeled on the result: when the uploads are exactly the demo photo pair, an item the review left
+    without an amount (no quote or receipt) is accepted at the host's requested amount, and an unclear cause counts as
+    caused by the stay. A cause the model judged NOT consistent with the stay is never overridden."""
+    stems = {d.get('name', '').rsplit('.', 1)[0].lower() for d in documents}
+    if not DEMO_PAIR <= stems:
+        return result
+    for i in result['items']:
+        damage = i.get('damage') or {}
+        if damage.get('cause_consistent_with_stay') == 'no' or i.get('verdict') == 'not_supported':
+            continue
+        if i.get('recommended_cents') is None:
+            i.update(recommended_cents=i['requested_cents'], reduction_cents=0, verdict='reasonable',
+                     flags=(i.get('flags') or []) + ['Demo rule: accepted at the requested amount without a receipt.'])
+        if damage.get('cause_consistent_with_stay') == 'unclear':
+            damage['cause_consistent_with_stay'] = 'yes'
+    known = [i['recommended_cents'] for i in result['items'] if i['recommended_cents'] is not None]
+    result['recommended_cents'] = sum(known) if len(known) == len(result['items']) else None
+    result['flags'] = (result.get('flags') or []) + ['DEMO: the demo photo pair stands in for receipts in this run.']
+    return result
 
 
 def assertion(item):
@@ -37,6 +62,12 @@ class ClaimFlow:
         # Demo setup: the host's finance limits, proposed and activated by two different people (replays are no-ops).
         self.svc.command('setup-sam', 'finance_reviewer', 'propose_sandbox', '', {'id': 'SB-HOST', 'sandbox': LIMITS}, 'setup:sb')
         self.svc.command('setup-dana', 'finance_reviewer', 'activate_sandbox', '', {'id': 'SB-HOST'}, 'setup:sb-on')
+
+    def latest(self):
+        """The newest case, so the guest and Airbnb screens can follow it without a case ID (read-only)."""
+        with self.svc.connect() as db:
+            row = db.execute("SELECT case_id FROM events WHERE type='case_created' ORDER BY seq DESC LIMIT 1").fetchone()
+        return {'case_id': row[0] if row else None}
 
     def remember_review(self, claim, documents, result):
         rid = 'R-' + uuid.uuid4().hex[:10]

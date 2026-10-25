@@ -197,3 +197,4 @@ table.claims{width:100%;border-collapse:collapse;font-size:14px}
 .partyamt span{color:var(--muted);font-size:13px}.partyamt b{font:800 32px var(--display)}
 .partyact{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}.partyact p{margin:0}
 @media(max-width:760px){.moneyrow{grid-template-columns:1fr 1fr}}
+.top .home{display:inline-flex;align-items:center;gap:6px}

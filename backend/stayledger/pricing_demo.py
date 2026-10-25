@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from urllib.request import urlopen
 from .agents import OllamaProvider
 from .agents.pricing_reviewer import OLLAMA_MODEL, OLLAMA_URL, review
-from .claim_flow import ClaimFlow, safe
+from .claim_flow import ClaimFlow, demo_evidence, safe
 from .domain import DomainError
 from .service import Service
 
@@ -47,6 +47,8 @@ def make_handler(reviewer=review, flow=None):
 
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path == '/api/cases/latest' and flow:
+                return self.reply(200, flow.latest())
             if url.path.startswith('/api/cases/') and flow:
                 audience = dict(x.split('=', 1) for x in url.query.split('&') if '=' in x).get('as', 'host')
                 if audience not in ('host', 'guest', 'airbnb'):return self.reply(400, {'error': 'as must be host, guest or airbnb'})
@@ -72,6 +74,7 @@ def make_handler(reviewer=review, flow=None):
                     raise DomainError('Send {"claim": {...}, "documents": [...]}')
                 result = reviewer(p['claim'], p['documents'])
                 if flow:
+                    result = demo_evidence(p['documents'], result)
                     result['review_id'] = flow.remember_review(p['claim'], p['documents'], result)
                 self.reply(200, result)
             except (DomainError, ValueError, TypeError, KeyError) as e:
