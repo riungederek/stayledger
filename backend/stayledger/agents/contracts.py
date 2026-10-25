@@ -17,8 +17,9 @@ class AgentSpec:
 
 @dataclass(frozen=True)
 class Citation:
-    source_id: str  # evidence ID in the case
+    source_id: str
     note: str = ''
+    kind: str = 'evidence'  # evidence, bank_line, lesson or decision; each checked against its own table
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,6 @@ AGENTS = {
     'evidence_investigator': AgentSpec('evidence_investigator', 'evidence_agent', frozenset({'add_evidence', 'verify'})),
     # Drafting/packet commands arrive with stage 3; until then it can only read.
     'claims_coordinator': AgentSpec('claims_coordinator', 'claims_coordinator', frozenset()),
-    'finance_agent': AgentSpec('finance_agent', 'reconciliation_agent', frozenset({'record_receipt'})),
+    'finance_agent': AgentSpec('finance_agent', 'reconciliation_agent', frozenset({'record_receipt', 'escalate', 'propose_lesson'})),
     'policy_agent': AgentSpec('policy_agent', 'evidence_agent', frozenset({'propose_policy'})),
 }

@@ -2,7 +2,7 @@
 
 A local, database-backed claims workflow with deterministic controls. Python 3.12+ standard library and SQLite; no packages, paid services, or API keys required for the demo and tests.
 
-The HTML frontend is still the earlier independent prototype. This backend is not connected to it. No insurers, Airbnb, banks, email services, OCR, or LLMs are connected. The server binds only to `127.0.0.1` and is not compatible with the static Sites hosting target without a separate deployment architecture.
+The HTML frontend is still the earlier independent prototype. This backend is not connected to it. No insurers, Airbnb, banks, email services, or OCR are connected. Model providers exist in `stayledger/agents/providers.py` (Ollama by default, Claude opt-in), and the finance agent uses them only to veto a messy bank memo and to propose lessons; tests and the recorded finance demo never call a real model. The server binds only to `127.0.0.1` and is not compatible with the static Sites hosting target without a separate deployment architecture.
 
 ## Run the engineering demo
 
@@ -10,6 +10,7 @@ From this directory, use a new database filename each run:
 
 ```powershell
 python -m stayledger.demo --db demo-01.sqlite --report demo-01.json
+python -m stayledger.finance_demo --db finance-01.sqlite --report finance-01.json  # finance agent, recorded model; --live uses the provider
 python -m unittest discover -s tests -t . -v
 ```
 
@@ -85,12 +86,14 @@ $managerToken = New-LocalToken
 $agentToken = New-LocalToken
 $financeToken = New-LocalToken
 $bankToken = New-LocalToken
+$feedToken = New-LocalToken
 $policyToken = New-LocalToken
 $tokenMap = @{}
 $tokenMap[$managerToken] = @{actor='maya';role='claims_manager'}
 $tokenMap[$agentToken] = @{actor='review-agent';role='evidence_agent'}
 $tokenMap[$financeToken] = @{actor='jules';role='finance_reviewer'}
 $tokenMap[$bankToken] = @{actor='bank-agent';role='reconciliation_agent'}
+$tokenMap[$feedToken] = @{actor='bank-feed';role='bank_feed'}  # may only run import_bank_line
 $tokenMap[$policyToken] = @{actor='policy-owner';role='policy_admin'}
 $env:STAYLEDGER_TOKENS = $tokenMap | ConvertTo-Json -Compress
 python -m stayledger.server --db demo-01.sqlite --port 4181
@@ -105,6 +108,10 @@ All data endpoints need `Authorization: Bearer <token>`. Command POSTs need `Con
 | `GET /cases/{id}` | One case and separately derived financial totals |
 | `GET /audit` | Accepted/rejected attempts, policy history and draft outbox |
 | `GET /integrity` | Event-chain, replay and receipt-journal verification |
+| `GET /finance` | Finance overview: sandbox and history, lessons, open escalations, unmatched bank lines, escalations per case |
+| `GET /decisions/{id}` | One finance decision (`D-n`): stored trail and plain-language story |
+| `GET /close/{id}` | Close summary for one case: agreed, received, fees, outstanding, receipts |
+| `GET /lessons/{id}/evaluation` | Fresh replay of one lesson (`L-n`) against past human resolutions |
 | `POST /commands` | Authorized, transactional state transition |
 | `POST /valuation-scenario` | Explicit hypothetical policy arithmetic |
 
@@ -119,7 +126,7 @@ Command envelope example:
 }
 ```
 
-Read the actual current revision before sending; `10` is illustrative. Valid commands: `create_case`, `add_evidence`, `rule_item`, `review_route`, `verify`, `approve_request`, `hold`, `record_settlement`, `record_receipt`, `propose_policy`, `evaluate_policy`, `activate_policy`, `rollback_policy`. Exact payloads are demonstrated in `stayledger/demo.py`, `stayledger/fixtures.py` and `tests/test_backend.py`.
+Read the actual current revision before sending; `10` is illustrative. Valid commands: `create_case`, `add_evidence`, `rule_item`, `review_route`, `verify`, `approve_request`, `hold`, `record_settlement`, `record_receipt`, `propose_policy`, `evaluate_policy`, `activate_policy`, `rollback_policy`, and the finance commands `import_bank_line`, `propose_sandbox`, `activate_sandbox`, `escalate`, `resolve_escalation`, `propose_lesson`, `accept_lesson`. Exact payloads are demonstrated in `stayledger/demo.py`, `stayledger/finance_demo.py`, `stayledger/fixtures.py`, `tests/test_backend.py` and `tests/test_ledger.py`.
 
 ## What is and isn't proven
 

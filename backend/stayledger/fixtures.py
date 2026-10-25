@@ -50,3 +50,17 @@ def seed_case(service, case_id='CL-1042', include_inventory=True, include_outcom
                       {'item_id':'table','decision':'exclude','reason':'Historical maintenance record establishes this table damage predates the stay.','sources':['MAINT-088']},
                       'rule:'+case_id,s['revision'])['case']
     return s
+
+
+
+def settle(service, case_id, allocations, counterparties=None):
+    """seed_case, verify, approve, attach DECISION-x stating the allocations, then sam records the settlement."""
+    x=case_id.split('-')[-1]
+    terms=', '.join(f'{p} USD {a//100}.{a%100:02d}' for p,a in sorted(allocations.items()))
+    s=seed_case(service,case_id,include_outcome=False)
+    for actor,role,cmd,p in (('review-agent','evidence_agent','verify',{}),('maya','claims_manager','approve_request',{}),
+                             ('intake','evidence_agent','add_evidence',evidence('DECISION-'+x,'provider_decision',content='SIMULATED outcome only: '+terms+'.')),
+                             ('sam','finance_reviewer','record_settlement',{'source_id':'DECISION-'+x,'allocations':allocations,
+                                                                            'counterparties':counterparties or {}})):
+        s=service.command(actor,role,cmd,case_id,p,f'settle:{case_id}:{cmd}',s['revision'])['case']
+    return s

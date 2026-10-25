@@ -34,11 +34,13 @@ export const publishSnapshot=db.reducer({name:'publish_snapshot'},{organization:
   try{parsed=JSON.parse(args.body);}catch{throw new SenderError('Invalid snapshot JSON');}
   if(!parsed || Array.isArray(parsed) || parsed.case_id!==args.caseId || parsed.revision!==args.revision)
     throw new SenderError('Snapshot identity/revision mismatch');
-  for(const name of ['agreed_cents','received_cents','outstanding_cents']){
-    if(typeof parsed[name]!=='number' || !Number.isSafeInteger(parsed[name]) || (parsed[name] as number)<0)
+  // Other *_cents totals (requested, proposed) are display-only and not checked here.
+  const money:Record<string,unknown>={...parsed,fees_cents:parsed.fees_cents===undefined?0:parsed.fees_cents};
+  for(const name of ['agreed_cents','received_cents','fees_cents','outstanding_cents']){
+    if(typeof money[name]!=='number' || !Number.isSafeInteger(money[name]) || (money[name] as number)<0)
       throw new SenderError('Invalid financial summary');
   }
-  if((parsed.received_cents as number)+(parsed.outstanding_cents as number)!==parsed.agreed_cents)
+  if((money.received_cents as number)+(money.fees_cents as number)+(money.outstanding_cents as number)!==money.agreed_cents)
     throw new SenderError('Financial summary does not reconcile');
   const key=JSON.stringify([args.organization,args.caseId]);
   const old=ctx.db.snapshot.key.find(key);

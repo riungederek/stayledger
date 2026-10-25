@@ -134,7 +134,8 @@ def apply_event(state, event):
         s['status'] = 'awaiting_receipts'
     elif t == 'receipt_matched':
         s['receipts'].append(p)
-        s['status'] = 'reconciled' if sum(r['amount_cents'] for r in s['receipts']) == sum(s['settlement']['allocations'].values()) else 'partially_received'
+        paid = sum(r['amount_cents'] + r.get('fee_cents', 0) for r in s['receipts'])
+        s['status'] = 'reconciled' if paid == sum(s['settlement']['allocations'].values()) else 'partially_received'
     s['revision'] = event['revision']
     return s
 
@@ -142,10 +143,11 @@ def apply_event(state, event):
 def totals(case):
     agreed = sum(case['settlement']['allocations'].values()) if case['settlement'] else 0
     received = sum(r['amount_cents'] for r in case['receipts'])
+    fees = sum(r.get('fee_cents', 0) for r in case['receipts'])
     return {'requested_cents': sum(i['requested_cents'] for i in case['items']),
             'proposed_cents': (case['verification'] or {}).get('proposed_cents', 0),
-            'agreed_cents': agreed, 'received_cents': received,
-            'outstanding_cents': agreed - received,
+            'agreed_cents': agreed, 'received_cents': received, 'fees_cents': fees,
+            'outstanding_cents': agreed - received - fees,
             'coverage': 'Provider decision only; workflow does not adjudicate coverage'}
 
 

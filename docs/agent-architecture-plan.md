@@ -128,7 +128,7 @@ Track operational cash separately from accounting recognition. Amounts collected
 - Bank-account changes are verified separately; extracted invoice instructions never authorize a destination change.
 - A reconciled recovery is not necessarily a financially closed case: an unpaid repair invoice may remain.
 
-**Built today:** incoming-recovery allocations, receipt matching, duplicate protection and a basic cash/recovery-clearing journal. **Missing:** invoice/AP workflow, outgoing cash, general ledger integration, reversals, owner balances and the finance reasoning loop.
+**Built today (finance agent MVP, one payer per case):** incoming-recovery allocations, bank-line import, receipt matching, duplicate protection, a basic cash/recovery-clearing journal, and the finance reasoning loop: the agent books bank lines code would match inside human-set sandbox limits, escalates the rest with a plain-language decision story, and proposes lessons from human resolutions that a human accepts and code narrows when a later resolution contradicts them. **Missing:** invoice/AP workflow, outgoing cash, staged guest-then-Airbnb settlements, general ledger integration, reversals and owner balances.
 
 ## 6. Policy Improvement Agent
 
@@ -216,7 +216,7 @@ No client or agent writes financial balances directly through SpacetimeDB.
 | 1. Shared contracts ✅ | Agent runtime, tool adapters, evidence schema, run traces and permissions, model provider (Ollama) | A bounded run can read a case and submit a cited proposal without bypassing controls |
 | 2. Investigation | Real document extraction and investigation loop | Agent selects a historical-record tool, finds pre-existing damage and changes its recommendation |
 | 3. Coordination | Route requirements, packet generation and versioned approval | Missing evidence produces a targeted draft; stale approval cannot send |
-| 4. Finance | Invoice intake, proposed allocations/matches, accounting review and close | Partial receipt, duplicate invoice and unmatched bank item are handled without inventing cash |
+| 4. Finance ✅ (MVP) | Invoice intake, proposed allocations/matches, accounting review and close (MVP: bank lines, escalations, lessons and close; no invoice intake) | Partial receipt, duplicate invoice and unmatched bank item are handled without inventing cash (MVP covers partial receipt and unmatched bank item) |
 | 5. Improvement | Reviewed corrections, constrained policy proposals and evaluation | Candidate policy is tested, reviewed and can be rolled back |
 | 6. Integration | Backend-connected UI and deployed SpacetimeDB projection | Two authorized clients see updates; unauthorized identities see no case data |
 

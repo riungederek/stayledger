@@ -4,16 +4,23 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from . import ledger
 from .domain import POLICY, DomainError, apply_event, canonical, cents, digest, require, totals, verify
 
 ROLES = {
  'evidence_agent': {'add_evidence', 'verify', 'propose_policy'},
  'claims_manager': {'create_case', 'add_evidence', 'rule_item', 'review_route', 'verify', 'approve_request', 'hold', 'propose_policy'},
- 'finance_reviewer': {'record_settlement'},
- 'reconciliation_agent': {'record_receipt'},
+ 'finance_reviewer': {'record_settlement', 'import_bank_line', 'record_receipt', 'resolve_escalation',
+                      'propose_sandbox', 'activate_sandbox', 'accept_lesson'},
+ 'reconciliation_agent': {'record_receipt', 'escalate', 'propose_lesson'},
+ 'bank_feed': {'import_bank_line'},  # ingestion identity: neither an agent nor an approver
  'policy_admin': {'evaluate_policy', 'activate_policy', 'rollback_policy'},
  'claims_coordinator': set(),  # read-only until drafting commands exist
 }
+AGENT_ROLES = frozenset({'evidence_agent', 'reconciliation_agent', 'claims_coordinator'})
+# Second guard behind ROLES: one bad ROLES edit must not hand an agent a human decision.
+HUMAN_ONLY = frozenset({'approve_request', 'record_settlement', 'activate_policy', 'rollback_policy', 'evaluate_policy',
+                        'import_bank_line', 'resolve_escalation', 'accept_lesson', 'propose_sandbox', 'activate_sandbox'})
 KINDS = {'authority', 'mitigation', 'inspection', 'estimate', 'inventory', 'guest_statement', 'expert_report', 'provider_decision', 'repair_invoice', 'policy_document'}
 
 
@@ -57,6 +64,7 @@ class Service:
             CREATE TRIGGER IF NOT EXISTS policy_events_no_update BEFORE UPDATE ON policy_events BEGIN SELECT RAISE(ABORT,'append only'); END;
             CREATE TRIGGER IF NOT EXISTS policy_events_no_delete BEFORE DELETE ON policy_events BEGIN SELECT RAISE(ABORT,'append only'); END;
             ''')
+            db.executescript(ledger.DDL)
             db.execute('INSERT OR IGNORE INTO policies VALUES (?,?,?,?,?,?,?,?)',
                        (POLICY['id'], canonical(POLICY), 'active', 'bootstrap', '', 0, None, 'bootstrap'))
             db.execute('INSERT OR IGNORE INTO settings VALUES (?,?)', ('active_policy', POLICY['id']))
@@ -90,6 +98,12 @@ class Service:
         with self.connect() as db:
             return [json.loads(r[0]) for r in db.execute('SELECT state FROM cases ORDER BY id')]
 
+    def read(self, name, *args):
+        require(name in ledger.READS, 'Unknown read')
+        with self.connect() as db:
+            db.execute('BEGIN')  # one WAL snapshot for every statement of the read
+            return ledger.READS[name](self, db, *args)
+
     def active_policy(self, db):
         return json.loads(db.execute("SELECT spec FROM policies WHERE id=(SELECT value FROM settings WHERE key='active_policy')").fetchone()[0])
 
@@ -119,6 +133,7 @@ class Service:
             db.execute('BEGIN IMMEDIATE')
             try:
                 require(command in ROLES.get(role, set()), 'Role is not authorized for this command')
+                require(not (role in AGENT_ROLES and command in HUMAN_ONLY), 'Agents never run human-only commands')
                 old = db.execute('SELECT request_hash,response FROM commands WHERE actor=? AND key=?', (actor,key)).fetchone()
                 if old:
                     require(old[0] == request_hash, 'Idempotency key reused with a different request')
@@ -127,16 +142,20 @@ class Service:
                     result = self._policy(db, actor, command, case_id, payload)
                     db.execute('INSERT INTO policy_events(actor,command,policy_id,at,details) VALUES (?,?,?,?,?)',
                                (actor,command,payload['id'],now(),canonical(result)))
+                elif ledger.is_global(command, case_id):
+                    require(case_id == '', 'Finance command takes no case_id')
+                    result = ledger.global_command(self, db, actor, role, command, payload)
                 else:
                     case = None if command == 'create_case' else self._get(db, case_id)
                     if case:
                         require(type(expected_revision) is int and expected_revision == case['revision'], 'Stale revision: reload case before retrying')
-                    result = self._case_command(db, actor, command, case_id, case, payload)
+                    result = (ledger.case_command(self, db, actor, role, command, case_id, case, payload)
+                              if command in ledger.CASE else self._case_command(db, actor, command, case_id, case, payload))
                 db.execute('INSERT INTO commands VALUES (?,?,?,?)', (actor,key,request_hash,canonical(result)))
                 db.execute('INSERT INTO attempts(actor,case_id,command,status,reason,at) VALUES (?,?,?,?,?,?)', (actor,case_id,command,'accepted','Command committed',now()))
                 db.commit()
                 return result
-            except (DomainError, KeyError, TypeError, ValueError, sqlite3.IntegrityError) as exc:
+            except (DomainError, KeyError, TypeError, ValueError, OverflowError, sqlite3.IntegrityError, sqlite3.ProgrammingError) as exc:
                 db.rollback()
                 db.execute('INSERT INTO attempts(actor,case_id,command,status,reason,at) VALUES (?,?,?,?,?,?)', (actor,case_id,command,'rejected',str(exc),now()))
                 db.commit()
@@ -155,6 +174,7 @@ class Service:
             require(len(ids) == len(set(ids)), 'Duplicate item IDs')
             for i in p['items']:
                 cents(i['requested_cents'])
+                require(isinstance(i.get('name'), str) and 1 <= len(i['name'].strip()) <= 80, 'Item name must be 1–80 characters')
             require(not db.execute('SELECT 1 FROM cases WHERE id=?',(case_id,)).fetchone(), 'Case exists')
             body = {k:p[k] for k in ('route','currency','property','loss_date','items')}
             body['id'] = case_id
@@ -237,20 +257,8 @@ class Service:
             require(('insurer' not in p['allocations']) if c['route']=='host_damage_protection' else ('platform' not in p['allocations']), 'Payer incompatible with claim route')
             for amount in p['allocations'].values(): cents(amount)
             require(sum(p['allocations'].values()) <= c['approval']['amount_cents'], 'Combined recoveries exceed approved loss; investigate overlap')
-            body={'allocations':p['allocations'],'source_id':p['source_id'],'recorded_by':actor,'currency':c['currency']}
+            body={'allocations':p['allocations'],'source_id':p['source_id'],'recorded_by':actor,'currency':c['currency'],**ledger.settlement_fields(p)}
             kind='settlement_recorded'
-        elif cmd == 'record_receipt':
-            require(c['settlement'] and not c['hold'] and not c['needs_reassessment'], 'Settlement required; held/reassessment cases must be reviewed')
-            require(p['currency']==c['currency'], 'Currency mismatch')
-            amount=cents(p['amount_cents']); require(amount>0,'Receipt must be positive')
-            require(p['payer'] in c['settlement']['allocations'], 'Unknown payer')
-            paid=sum(r['amount_cents'] for r in c['receipts'] if r['payer']==p['payer'])
-            require(paid+amount <= c['settlement']['allocations'][p['payer']], 'Receipt exceeds outstanding payer allocation')
-            require(isinstance(p['bank_id'],str) and bool(p['bank_id']), 'Bank transaction ID required')
-            db.execute('INSERT INTO receipts VALUES (?,?,?,?,?)',(p['bank_id'],case_id,p['payer'],amount,p['currency']))
-            db.executemany('INSERT INTO journal(bank_id,account,debit,credit) VALUES (?,?,?,?)',[(p['bank_id'],'cash',amount,0),(p['bank_id'],'recovery_clearing',0,amount)])
-            body={k:p[k] for k in ('bank_id','payer','amount_cents','currency')}
-            kind='receipt_matched'
         else:
             raise DomainError('Unsupported command')
         updated=self._event(db,c,case_id,kind,body,actor)
@@ -314,6 +322,7 @@ class Service:
 
     def integrity(self):
         with self.connect() as db:
+            db.execute('BEGIN')  # one WAL snapshot: a write committed mid-check is not tampering
             prev='GENESIS'; rebuilt={}
             for row in db.execute('SELECT * FROM events ORDER BY seq'):
                 event={k:row[k] for k in ('case_id','revision','type','actor','at','previous_hash')}
@@ -325,5 +334,7 @@ class Service:
                 require(totals(c)['outstanding_cents']>=0,'Negative outstanding amount')
             for r in db.execute('SELECT bank_id,SUM(debit) d,SUM(credit) c FROM journal GROUP BY bank_id'):
                 require(r['d']==r['c'],'Unbalanced receipt journal')
+            require(not db.execute('SELECT 1 FROM receipts r LEFT JOIN bank_lines b ON b.bank_id=r.bank_id WHERE b.amount_cents IS NOT r.amount').fetchone(),
+                    'Receipt without an equal imported bank line')
             return {'event_chain':'valid','projections':'replay matches','receipt_journals':'balanced','case_count':len(rebuilt),
                     'limitation':'Local tamper evidence, not tamper proof against an administrator rewriting the database.'}
