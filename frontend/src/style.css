@@ -200,3 +200,8 @@ table.claims{width:100%;border-collapse:collapse;font-size:14px}
 .top .home{display:inline-flex;align-items:center;gap:6px}
 .partystatus{margin:16px 0 0;font-weight:600;display:flex;gap:8px;align-items:center}
 .ptitle{display:flex;align-items:center;gap:8px;font:800 19px var(--display);letter-spacing:-.5px;color:var(--paper)}.ptitle i{color:var(--acid)}
+/* Model text can be long (e.g. an authenticity concern): let it wrap instead of widening the whole page. */
+.result>*,.grid2>*,.itembody>*,.item,.thread,.moneyrow>div{min-width:0}
+.result .pill{white-space:normal;text-align:left;border-radius:10px}
+.result p,.result li,.result td,.thread p,.handoffs li,.partybody{overflow-wrap:anywhere}
+.item td:not(:first-child),.item th{white-space:nowrap;overflow-wrap:normal}  /* amounts and IDs never split */
