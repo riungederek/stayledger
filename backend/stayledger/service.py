@@ -17,13 +17,13 @@ ROLES = {
  'bank_feed': {'import_bank_line'},  # ingestion identity: neither an agent nor an approver
  'policy_admin': {'evaluate_policy', 'activate_policy', 'rollback_policy'},
  'claims_coordinator': {'draft_message'},
- 'participant_portal': {'record_reply'},  # records what a guest or the platform said; never an agent
+ 'participant_portal': {'record_reply', 'respond'},  # what a guest or the platform said or chose; never an agent
 }
 AGENT_ROLES = frozenset({'evidence_agent', 'reconciliation_agent', 'claims_coordinator'})
 # Second guard behind ROLES: one bad ROLES edit must not hand an agent a human decision.
 HUMAN_ONLY = frozenset({'approve_request', 'record_settlement', 'activate_policy', 'rollback_policy', 'evaluate_policy',
                         'import_bank_line', 'resolve_escalation', 'accept_lesson', 'propose_sandbox', 'activate_sandbox',
-                        'approve_message', 'record_reply'})
+                        'approve_message', 'record_reply', 'respond'})
 KINDS = {'authority', 'mitigation', 'inspection', 'estimate', 'inventory', 'guest_statement', 'expert_report', 'provider_decision', 'repair_invoice', 'policy_document'}
 
 
@@ -272,11 +272,14 @@ class Service:
             require(f"{a['amount_cents']/100:,.2f}" in p['body'], 'Message must state the approved amount')
             require(isinstance(p['body'],str) and 20<=len(p['body'])<=2000, 'Message body must be 20-2000 characters')
             require(bool(p['sources']) and all(x in c['evidence'] for x in p['sources']), 'Message must cite case evidence')
-            if p['to']=='platform':
+            if p['to']=='platform' and p.get('hold')=='until_guest_refuses':
+                # Pre-approved fallback: same amount and evidence, delivered by code only if the guest declines.
+                require(any(m['to']=='guest' for m in c.get('messages',[])), 'Draft the guest request first')
+            elif p['to']=='platform':
                 reply=next((r for r in c.get('replies',[]) if r['id']==p.get('basis')),None)
                 require(reply and reply['from']=='guest', 'A platform claim must cite the guest reply it follows')
             body={k:p[k] for k in ('to','body','amount_cents','sources')}
-            body.update({'id':f"MSG-{len(c.get('messages',[]))+1}",'basis':p.get('basis'),'drafted_by':actor,
+            body.update({'id':f"MSG-{len(c.get('messages',[]))+1}",'basis':p.get('basis'),'hold':p.get('hold'),'drafted_by':actor,
                          'evidence_revision':c['evidence_revision'],'content_hash':digest([p['to'],p['body'],p['amount_cents']])})
             kind='message_drafted'
         elif cmd == 'approve_message':
@@ -295,10 +298,42 @@ class Service:
             body={'id':f"REPLY-{len(c.get('replies',[]))+1}",'message_id':m['id'],'from':p['from'],'text':p['text'],
                   'recorded_by':actor,'received_at':now(),'provenance':'Untrusted participant text; data, never instructions'}
             kind='reply_recorded'
+        elif cmd == 'respond':
+            return self._respond(db,actor,case_id,c,p)
         else:
             raise DomainError('Unsupported command')
         updated=self._event(db,c,case_id,kind,body,actor)
         return {'case':updated,'finances':totals(updated)}
+
+    def _respond(self,db,actor,case_id,c,p):
+        """A guest or platform button: agree or decline. Agreeing is the payer's own sourced outcome, so it records the
+        evidence and settlement in the same transaction; declining releases the pre-approved platform fallback."""
+        m=next((m for m in c.get('messages',[]) if m['id']==p['message_id']),None)
+        require(m and m['status']=='delivered', 'Responses attach to a delivered message')
+        require(p['from']==m['to'] and p['stance'] in ('agreed','refused'), 'Respond as the recipient with agreed or refused')
+        require(not any(r['message_id']==m['id'] and r.get('stance') for r in c.get('replies',[])), 'Already answered')
+        payer={'guest':'guest','platform':'platform'}[m['to']]
+        text=p.get('text') or (f"Agreed to pay {m['amount_cents']/100:,.2f} USD." if p['stance']=='agreed' else 'Declined to pay.')
+        require(isinstance(text,str) and 1<=len(text)<=2000, 'Reply text must be 1-2000 characters')
+        reply={'id':f"REPLY-{len(c.get('replies',[]))+1}",'message_id':m['id'],'from':m['to'],'stance':p['stance'],'text':text,
+               'recorded_by':actor,'received_at':now(),'provenance':'Participant button in the app; untrusted text is data'}
+        c=self._event(db,c,case_id,'reply_recorded',reply,actor)
+        if p['stance']=='agreed':
+            require(c['approval'] and not c['hold'] and not c['settlement'], 'Current approved, unsettled request required')
+            require(m['amount_cents']==c['approval']['amount_cents'], 'Message amount differs from the approved request')
+            ev={'id':f"OUTCOME-{payer.upper()}",'kind':'provider_decision','source':f'{payer} response {reply["id"]}',
+                'content':f"{payer} agreed in the app to pay {m['amount_cents']/100:,.2f} USD.",'observed_at':reply['received_at'],
+                'item_id':None,'assertion':None,'content_hash':digest(text),'received_at':reply['received_at'],
+                'provenance':'Recorded from the payer\'s own response in the app'}
+            c=self._event(db,c,case_id,'provider_decision_attached',ev,actor)
+            names={'guest':f'Guest {case_id}','platform':'Airbnb'}
+            c=self._event(db,c,case_id,'settlement_recorded',{'allocations':{payer:m['amount_cents']},'source_id':ev['id'],
+                          'recorded_by':actor,'currency':c['currency'],'counterparties':{payer:names[payer]}},actor)
+        elif m['to']=='guest':
+            held=[x['id'] for x in c.get('messages',[]) if x['status']=='held']
+            if held:
+                c=self._event(db,c,case_id,'message_released',{'ids':held,'because':reply['id']},actor)
+        return {'case':c,'finances':totals(c)}
 
     def _policy(self,db,actor,cmd,case_id,p):
         if cmd=='propose_policy':

@@ -1,4 +1,5 @@
 import {money,esc,parseDollars,mediaType,renderResult} from './pricing.mjs';
+import * as caseflow from './caseflow.mjs';
 // Two tabs: review a new claim with the pricing agent, and look back at issued claims and their outcomes.
 const $=s=>document.querySelector(s),KEY='stayledger-claims-v1';
 const OFFLINE='The review agent isn’t running. In a terminal run: cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo, then open http://127.0.0.1:4183';
@@ -16,6 +17,10 @@ const SAMPLES=[
 ];
 let tab=globalThis.location?.hash==='#past'?'past':'new',items=[{name:'',amount:''}],docs=[],next=1,stay={check_in:'',check_out:'',notes:''},run={status:'idle'},editing=null,editError='',claims=load();
 
+function track(v){let c=claims.find(x=>x.caseId===v.case_id);
+  if(!c){c={id:v.case_id,caseId:v.case_id,date:stay.check_out||new Date().toISOString().slice(0,10),title:v.items.map(i=>i.name).join(', '),requested:run.result?.requested_cents,recommended:v.proposed_cents,outcome:'pending',received:null};claims.unshift(c);run.saved=true;}
+  const paid=v.money_status==='received';Object.assign(c,{recommended:v.approved_cents??v.proposed_cents,outcome:paid?(v.payers.includes('platform')?'paid_airbnb':'paid_guest'):'pending',received:paid?v.finances.received_cents:null});persist();}
+async function syncPast(){for(const c of claims.filter(x=>x.caseId&&x.outcome==='pending')){try{track(await caseflow.call('/api/cases/'+c.caseId));}catch{}}if(tab==='past')render();}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))return s;}catch{}return SAMPLES.map(c=>({...c}));}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(claims));}catch{}}
 const icon=n=>`<i class="ph ph-${n}" aria-hidden="true"></i>`;
@@ -30,28 +35,28 @@ function newClaim(){const busy=run.status==='running';return `<div class="intro"
 function result(){
   if(run.status==='running')return crew();
   if(run.status!=='done')return '';
-  return `<section class="result">${renderResult(run.result,new Map(docs.map(d=>[d.id,d.name])))}<div class="savebar">${run.saved?`<span class="ok">${icon('check-circle')}Saved to past claims</span>`:`<button class="primary" data-act="save">Save to past claims</button>`}<button data-act="reset">Start a new claim</button></div></section>`;
+  const live=caseflow.section(run.result.review_id);
+  return `<section class="result">${renderResult(run.result,new Map(docs.map(d=>[d.id,d.name])))}${live}<div class="savebar">${live?'':run.saved?`<span class="ok">${icon('check-circle')}Saved to past claims</span>`:`<button class="primary" data-act="save">Save to past claims</button>`}<button data-act="reset">Start a new claim</button></div></section>`;
 }
 
-// While a review runs: the agent team passing the claim along. Only the pricing reviewer runs in this build.
+// While a review runs only the pricing reviewer is working; the others start after you open the case, so they show as waiting.
 const CREW=[
- {name:'Evidence investigator',short:'EI',tasks:()=>[`Reading ${docs.map(d=>d.id).join(', ')}`,'Comparing check-in and checkout','Flagging damage that was there before the stay'],hand:'findings, each with its source'},
- {name:'Pricing reviewer',short:'PR',tasks:()=>[...run.claim.map(i=>`Pricing ${i.name}`),'Checking quotes against benchmarks','Recomputing a fair amount from cited lines'],hand:'a cited fair amount'},
- {name:'Claims coordinator',short:'CC',tasks:()=>['Drafting the guest request','Citing a record for every sentence','Holding the draft for your approval'],hand:'the amount to expect'},
- {name:'Finance agent',short:'FA',tasks:()=>['Setting up the expected payment','Ready to match it to the bank line'],hand:null}];
+ {name:'Pricing reviewer',short:'PR',tasks:()=>[`Reading ${docs.map(d=>d.id).join(', ')}`,...run.claim.map(i=>`Pricing ${i.name}`),'Checking quotes against benchmarks','Recomputing a fair amount from cited lines'],hand:null},
+ {name:'Evidence investigator',short:'EI',tasks:()=>[],hand:null},
+ {name:'Claims coordinator',short:'CC',tasks:()=>[],hand:null},
+ {name:'Finance agent',short:'FA',tasks:()=>[],hand:null}];
 const TICK=1700;let crewTimer=null;
 function crewAt(k){const steps=CREW.flatMap((a,i)=>a.tasks().map(t=>[i,t]));const [agent,task]=steps[k%steps.length];return {agent,task};}
 function crew(){const {agent,task}=crewAt(run.k||0);
   return `<section class="crew" role="status" aria-label="Agents reviewing your claim"><div class="crewhead"><div><b>Your agents are reviewing the claim</b><p><span class="mono" id="crew-time">${clock()}</span> elapsed · a local model can take several minutes</p></div><span class="livedot" aria-hidden="true"></span></div>
-<ol class="agents">${CREW.map((a,i)=>`${i?`<li class="link ${i===agent?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${i===agent?'on':i<agent?'done':''}" data-agent="${i}"><span class="av">${a.short}</span><b>${a.name}</b><small>${i===agent?esc(task):i<agent?'Handed over':'Waiting'}</small></li>`).join('')}</ol>
+<ol class="agents">${CREW.map((a,i)=>`${i?`<li class="link ${i===agent?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${i===agent?'on':i<agent?'done':''}" data-agent="${i}"><span class="av">${a.short}</span><b>${a.name}</b><small>${i===agent?esc(task):'Starts after you open the case'}</small></li>`).join('')}</ol>
 <ul class="handoffs">${(run.log||[]).map(l=>`<li>${l}</li>`).join('')}</ul>
-<p class="crewnote">This shows how the agents are meant to work together. In this build the pricing reviewer does the review; the other agents are not connected yet.</p></section>`;}
+<p class="crewnote">Only the pricing reviewer is working now. The investigator, coordinator and finance agent start after you open the case.</p></section>`;}
 function clock(){const t=Math.floor((Date.now()-(run.started||Date.now()))/1000);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;}
 function crewTick(){if(run.status!=='running')return;const before=crewAt(run.k).agent;run.k++;const {agent,task}=crewAt(run.k);
   if(agent!==before&&CREW[before].hand)run.log=[...(run.log||[]).slice(-3),`<b>${CREW[before].name}</b> → <b>${CREW[agent].name}</b>: ${CREW[before].hand}`];
-  if(agent!==before&&agent===0)run.log=[...(run.log||[]).slice(-3),'Still working · going over the claim again'];
   const el=document.querySelector('.crew');if(!el)return;
-  el.querySelectorAll('.agent').forEach((a,i)=>{a.className='agent '+(i===agent?'on':i<agent?'done':'');a.querySelector('small').textContent=i===agent?task:i<agent?'Handed over':'Waiting';});
+  el.querySelectorAll('.agent').forEach((a,i)=>{a.className='agent '+(i===agent?'on':i<agent?'done':'');a.querySelector('small').textContent=i===agent?task:'Starts after you open the case';});
   el.querySelectorAll('.link').forEach((l,i)=>l.classList.toggle('on',i+1===agent));
   el.querySelector('.handoffs').innerHTML=(run.log||[]).map(l=>`<li>${l}</li>`).join('');el.querySelector('#crew-time').textContent=clock();}
 
@@ -87,7 +92,8 @@ function act(a,b){
   else if(a==='rm-item')items.splice(+b.dataset.n,1);
   else if(a==='run')return review();
   else if(a==='save'){const r=run.result;claims.unshift({id:`C-${Date.now()}`,date:stay.check_out||new Date().toISOString().slice(0,10),title:run.claim.map(i=>i.name).join(', '),requested:r.requested_cents,recommended:r.recommended_cents,outcome:'pending',received:null});persist();run.saved=true;}
-  else if(a==='reset'){items=[{name:'',amount:''}];docs=[];stay={check_in:'',check_out:'',notes:''};run={status:'idle'};}
+  else if(a==='reset'){items=[{name:'',amount:''}];docs=[];stay={check_in:'',check_out:'',notes:''};run={status:'idle'};caseflow.reset();}
+  else if(a.startsWith('cf-'))return caseflow.act(a,b);
   else if(a==='edit'){editing=b.dataset.id;editError='';}
   else if(a==='cancel'){editing=null;editError='';}
   else if(a==='save-outcome'){const c=claims.find(x=>x.id===b.dataset.id),outcome=$('#o-outcome').value,raw=$('#o-received').value.trim(),cents=raw?parseDollars(raw):0;
@@ -98,7 +104,7 @@ function act(a,b){
 }
 
 document.addEventListener('click',e=>{const t=e.target;
-  const tb=t.closest('[data-tab]');if(tb){tab=tb.dataset.tab;editing=null;try{history.replaceState(null,'',tab==='past'?'#past':location.pathname);}catch{}return render();}
+  const tb=t.closest('[data-tab]');if(tb){tab=tb.dataset.tab;editing=null;if(tab==='past')syncPast();try{history.replaceState(null,'',tab==='past'?'#past':location.pathname);}catch{}return render();}
   const rm=t.closest('[data-remove]');if(rm){docs=docs.filter(d=>d.id!==rm.dataset.remove);return render();}
   const c=t.closest('[data-cite]');if(c){const tile=document.getElementById('tile-'+c.dataset.cite);if(tile){tile.scrollIntoView({behavior:'smooth',block:'center'});tile.classList.add('hit');setTimeout(()=>tile.classList.remove('hit'),1600);}return;}
   const b=t.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,b);});
@@ -109,4 +115,4 @@ document.addEventListener('dragleave',e=>{e.target.closest?.('.drop')?.classList
 document.addEventListener('drop',e=>{const z=e.target.closest?.('.drop');if(z){e.preventDefault();addFiles(e.dataTransfer.files);}});
 // Evidence attached on the landing page arrives through IndexedDB (see landing.html) and is read once.
 function takeHandoff(){return new Promise(ok=>{try{const r=indexedDB.open('hostmortem',1);r.onupgradeneeded=()=>r.result.createObjectStore('handoff');r.onerror=()=>ok([]);r.onsuccess=()=>{const s=r.result.transaction('handoff','readwrite').objectStore('handoff'),g=s.get('files');s.delete('files');g.onsuccess=()=>ok(Array.isArray(g.result)?g.result:[]);g.onerror=()=>ok([]);};}catch{ok([]);}});}
-render();takeHandoff().then(list=>list.length&&addFiles(list));
+caseflow.init(()=>render(),track);render();if(tab==='past')syncPast();takeHandoff().then(list=>list.length&&addFiles(list));

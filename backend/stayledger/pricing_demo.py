@@ -13,18 +13,21 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .agents.pricing_reviewer import OLLAMA_MODEL, review
+from .claim_flow import ClaimFlow, safe
 from .domain import DomainError
+from .service import Service
 
 PAGES = Path(__file__).resolve().parents[2] / 'frontend' / 'src'
 HTML = 'text/html; charset=utf-8'
 STATIC = {'/': ('landing.html', HTML), '/landing.html': ('landing.html', HTML), '/index.html': ('index.html', HTML),
           '/app.mjs': ('app.mjs', 'text/javascript'), '/pricing.mjs': ('pricing.mjs', 'text/javascript'),
-          '/style.css': ('style.css', 'text/css'), '/assets/checkin.jpg': ('assets/checkin.jpg', 'image/jpeg'),
+          '/style.css': ('style.css', 'text/css'), '/caseflow.mjs': ('caseflow.mjs', 'text/javascript'),
+          '/party.html': ('party.html', HTML), '/party.mjs': ('party.mjs', 'text/javascript'), '/assets/checkin.jpg': ('assets/checkin.jpg', 'image/jpeg'),
           '/assets/checkout.jpg': ('assets/checkout.jpg', 'image/jpeg')}
 MAX_BODY = 40 * 1024 * 1024
 
 
-def make_handler(reviewer=review):
+def make_handler(reviewer=review, flow=None):
     class Handler(BaseHTTPRequestHandler):
         server_version = 'HostMortemPricing/0.1'
 
@@ -40,12 +43,18 @@ def make_handler(reviewer=review):
             self.send(status, json.dumps(body, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
 
         def do_GET(self):
-            page = STATIC.get(urlparse(self.path).path)
+            url = urlparse(self.path)
+            if url.path.startswith('/api/cases/') and flow:
+                audience = dict(x.split('=', 1) for x in url.query.split('&') if '=' in x).get('as', 'host')
+                if audience not in ('host', 'guest', 'airbnb'):return self.reply(400, {'error': 'as must be host, guest or airbnb'})
+                return self.reply(*safe(flow.view, url.path[len('/api/cases/'):], audience))
+            page = STATIC.get(url.path)
             if not page:return self.reply(404, {'error': 'Not found'})
             self.send(200, (PAGES / page[0]).read_bytes(), page[1])
 
         def do_POST(self):
-            if urlparse(self.path).path != '/api/pricing-review':return self.reply(404, {'error': 'Not found'})
+            path = urlparse(self.path).path
+            if path != '/api/pricing-review' and not (flow and path.startswith('/api/cases')):return self.reply(404, {'error': 'Not found'})
             # Same-origin only. A cross-site page cannot send application/json without a CORS preflight, which this server never answers.
             origin = self.headers.get('Origin')
             if origin and origin != f"http://{self.headers.get('Host')}":return self.reply(403, {'error': 'Cross-origin requests are not allowed'})
@@ -54,13 +63,35 @@ def make_handler(reviewer=review):
             if not 0 < n <= MAX_BODY:return self.reply(413, {'error': 'Upload must be under 40 MB in total'})
             try:
                 p = json.loads(self.rfile.read(n))
+                if path.startswith('/api/cases'):
+                    return self.reply(*self.case_action(path, p))
                 if not isinstance(p, dict) or not isinstance(p.get('claim'), dict) or not isinstance(p.get('documents'), list):
                     raise DomainError('Send {"claim": {...}, "documents": [...]}')
-                self.reply(200, reviewer(p['claim'], p['documents']))
+                result = reviewer(p['claim'], p['documents'])
+                if flow:
+                    result['review_id'] = flow.remember_review(p['claim'], p['documents'], result)
+                self.reply(200, result)
             except (DomainError, ValueError, TypeError, KeyError) as e:
                 self.reply(422, {'error': str(e)})
             except Exception as e:  # unexpected model output shape; keep the page usable
                 self.reply(500, {'error': f'Review failed: {type(e).__name__}'})
+
+        def case_action(self, path, p):
+            # ponytail: loopback demo; `as` names the screen and is trusted. Real guest/Airbnb logins replace it.
+            if path == '/api/cases':
+                status, out = safe(flow.open, p.get('review_id'))
+                return (status, flow.view(out)) if status == 200 else (status, out)
+            parts = path.split('/')  # /api/cases/<id>/<action>
+            if len(parts) != 5:return 404, {'error': 'Not found'}
+            case_id, action = parts[3], parts[4]
+            party = p.get('as')
+            steps = {'prepare': (flow.prepare,), 'send': (flow.send, p.get('hashes') or {}),
+                     'rule': (flow.rule, p.get('item_id'), p.get('decision')),
+                     'respond': (flow.respond, party, p.get('stance')), 'pay': (flow.pay, party)}
+            if action not in steps:return 404, {'error': 'Unknown action'}
+            if action in ('respond', 'pay') and party not in ('guest', 'airbnb'):return 400, {'error': 'as must be guest or airbnb'}
+            status, out = safe(steps[action][0], case_id, *steps[action][1:])
+            return (status, flow.view(case_id, party or 'host')) if status == 200 else (status, out)
 
         def log_message(self, fmt, *args):
             pass  # never log uploaded content
@@ -69,8 +100,9 @@ def make_handler(reviewer=review):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser();parser.add_argument('--port', type=int, default=4183)
+    parser.add_argument('--db', default='hostmortem.sqlite', help='case database for opened claims (kept between runs)')
     args = parser.parse_args()
-    http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler())
+    http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(flow=ClaimFlow(Service(args.db))))
     target = f'local Ollama ({OLLAMA_MODEL})' if os.environ.get('PRICING_PROVIDER') == 'ollama' else 'the Claude API'
     print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; uploads go to {target})', flush=True)
     try:http.serve_forever()
