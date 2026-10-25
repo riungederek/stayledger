@@ -183,7 +183,7 @@ table.claims{width:100%;border-collapse:collapse;font-size:14px}
 /* Live case panel and participant screens (caseflow.mjs, party.mjs) */
 .casecrew{margin-top:22px}.casecrew .agents{flex-wrap:wrap;row-gap:14px}
 .agent.k-host .av{border-style:dashed}.agent.k-party .av{border-radius:12px}
-.agent.k-host.on .av,.agent.k-party.on .av{background:#ffffff1a;border-color:#fff;animation:none}
+.agent.turn .av{background:#ffffff14;border-color:#fff;color:#fff}.agent.turn b{color:#fff}.agent.turn small{color:#dfe6da}
 .moneyrow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
 .moneyrow>div{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .moneyrow span{display:block;font-size:12px;color:var(--muted)}.moneyrow b{font:800 20px var(--display)}

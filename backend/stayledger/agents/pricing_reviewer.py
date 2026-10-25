@@ -1,20 +1,19 @@
-"""Pricing reviewer: reads host evidence (photos, receipts, quotes, contracts) with Claude and
+"""Pricing reviewer: reads host evidence (photos, receipts, quotes) with a local Ollama vision model and
 proposes a fair damage amount for human review.
 
 Division of labour (docs/agent-architecture-plan.md, section 5 "Code performs arithmetic"):
-  Claude   -> classifies each document, describes the damage it can see, extracts quoted
+  model    -> classifies each document, describes the damage it can see, extracts quoted
               line items, and proposes estimate components, each citing a document or a
               published benchmark from docs/evidence-assessment-training-data.json.
   pricing  -> checks every citation, caps benchmark prices, applies depreciation, and
               computes the recommendation. A model-written total is never used.
 
-The Messages API is called with the standard library (urllib) because the backend is
-stdlib-only by team rule (AGENTS.md). Uploaded documents are untrusted data: they are
+Ollama is called with the standard library (urllib) because the backend is stdlib-only by team
+rule (AGENTS.md). build_request keeps a provider-neutral shape that to_ollama translates. Uploaded documents are untrusted data: they are
 sent as attachments, never as instructions, and nothing they say can change amounts,
 recipients or payment details.
 
-PRICING_PROVIDER=ollama runs the same review on a local Ollama model instead (free,
-offline, weaker; no PDFs). The pricing checks are identical for both providers.
+Local models cannot read PDFs: upload photos or text. OLLAMA_MODEL picks the vision model.
 """
 import json
 import os
@@ -24,11 +23,10 @@ from ..domain import DomainError, require
 from ..pricing import VERDICTS, assess, load_reference
 from ..service import KINDS
 
-MODEL = 'claude-opus-5-5'
 PROMPT_VERSION = 'pricing-review-v2'
-API_URL = os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com').rstrip('/') + '/v1/messages'
 OLLAMA_URL = os.environ.get('OLLAMA_HOST', 'http://127.0.0.1:11434').rstrip('/') + '/api/chat'
-OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', 'gemma4:12b')
+OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', 'qwen3-vl:8b')
+MODEL = OLLAMA_MODEL
 IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
 TEXT_TYPES = {'text/plain', 'text/csv', 'text/markdown'}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -153,23 +151,6 @@ def build_request(claim, documents, reference):
             'fallbacks': 'default'}
 
 
-def call_claude(body, timeout=600):
-    key = os.environ.get('ANTHROPIC_API_KEY')
-    require(key, 'Set ANTHROPIC_API_KEY to run the pricing review')
-    request = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method='POST', headers={
-        'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01'})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors='replace')[:500]
-        retry = ' (retry later)' if e.code in (429, 500, 502, 503, 529) else ''
-        raise DomainError(f'Claude API error {e.code}{retry}: {detail}') from None
-    except urllib.error.URLError as e:
-        raise DomainError(f'Could not reach the Claude API: {e.reason}') from None
-
-
 def to_ollama(body):
     """Translate the Messages API request into Ollama's /api/chat shape."""
     text, images, image_ids = [], [], []
@@ -182,7 +163,7 @@ def to_ollama(body):
         elif block['source']['type'] == 'text':
             text.append(f"<document id=\"{block['title']}\">\n{block['source']['data']}\n</document>")
         else:
-            raise DomainError('The local Ollama model cannot read PDFs; upload photos or text, or use the Claude provider')
+            raise DomainError('The local model cannot read PDFs; upload photos or a text copy instead')
     if images:
         text.insert(0, f"Images are attached in this order: {', '.join(image_ids)}.")
     return {'model': OLLAMA_MODEL, 'stream': False, 'format': OUTPUT_SCHEMA, 'options': {'num_ctx': 32768},
@@ -208,9 +189,7 @@ def call_ollama(body, timeout=900):
 
 
 def default_client():
-    provider = os.environ.get('PRICING_PROVIDER', 'anthropic')
-    require(provider in ('anthropic', 'ollama'), 'PRICING_PROVIDER must be anthropic or ollama')
-    return call_ollama if provider == 'ollama' else call_claude
+    return call_ollama
 
 
 def parse_response(response):

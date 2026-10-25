@@ -1,12 +1,11 @@
-"""Offline provider tests: a fake Ollama HTTP server and a fake Claude client. No network, no keys."""
+"""Offline provider tests: a fake Ollama HTTP server. No network, no keys."""
 import json
 import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from types import SimpleNamespace
 from unittest import mock
-from stayledger.agents import ClaudeProvider, OllamaProvider, get_provider
+from stayledger.agents import OllamaProvider, get_provider
 from stayledger.domain import DomainError
 
 SCHEMA = {'type': 'object', 'properties': {'amount_cents': {'type': 'integer'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}},
@@ -52,32 +51,11 @@ class OllamaProviderTests(unittest.TestCase):
         with self.assertRaisesRegex(DomainError, 'ollama serve'): provider.complete('s', 'p', SCHEMA)
 
 
-class FakeClaude:
-    def __init__(self, stop_reason='end_turn', text='{"amount_cents": 90000, "sources": ["MAINT-088"]}'):
-        self.calls = []
-        response = SimpleNamespace(stop_reason=stop_reason, content=[SimpleNamespace(type='thinking', thinking=''), SimpleNamespace(type='text', text=text)])
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=lambda **kw: self.calls.append(kw) or response))
-
-
-class ClaudeProviderTests(unittest.TestCase):
-    def test_requests_structured_output_and_parses_text_blocks(self):
-        client = FakeClaude()
-        self.assertEqual(ClaudeProvider(client=client).complete('sys', 'case', SCHEMA)['amount_cents'], 90000)
-        call = client.calls[0]
-        self.assertEqual(call['model'], 'claude-opus-5-5')
-        self.assertEqual(call['output_config']['format'], {'type': 'json_schema', 'schema': SCHEMA})
-        self.assertEqual(call['fallbacks'], 'default')
-
-    def test_refusal_and_truncation_escalate(self):
-        with self.assertRaisesRegex(DomainError, 'declined'): ClaudeProvider(client=FakeClaude('refusal')).complete('s', 'p', SCHEMA)
-        with self.assertRaisesRegex(DomainError, 'cut off'): ClaudeProvider(client=FakeClaude('max_tokens')).complete('s', 'p', SCHEMA)
-
-
 class ProviderSelectionTests(unittest.TestCase):
     def test_default_is_ollama_and_env_switches(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertIsInstance(get_provider(), OllamaProvider)
-        with mock.patch.dict(os.environ, {'STAYLEDGER_MODEL_PROVIDER': 'gpt'}):
+        with mock.patch.dict(os.environ, {'STAYLEDGER_MODEL_PROVIDER': 'claude'}):
             with self.assertRaisesRegex(DomainError, 'Unknown model provider'): get_provider()
 
 

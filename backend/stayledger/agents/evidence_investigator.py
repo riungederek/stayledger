@@ -35,10 +35,13 @@ def run(service, case_id, provider=None, run_id=None):
     for x in flags:
         lines.append(f"{names[x['item_id']]}: {x['source']} says this damage was there before the stay; recommend excluding it")
     summary = template = (f"Proposed {money(v['proposed_cents'])}. " + '; '.join(lines) + '.')
+    written_by = 'template'
     if provider is not None:
         try:
-            summary = provider.complete(SYSTEM, f'findings:\n<<<{template}>>>', SCHEMA)['summary'] or template
-        except (DomainError, KeyError, TypeError):
-            summary = template
+            summary = provider.complete(SYSTEM, f'findings:\n<<<{template}>>>', SCHEMA)['summary'].strip() or template
+            written_by = getattr(provider, 'model', 'model') if summary != template else 'template'
+        except (DomainError, KeyError, TypeError, AttributeError):
+            summary, written_by = template, 'template (model unavailable)'
     return {'run_id': agent.run_id, 'proposed_cents': v['proposed_cents'], 'ready': v['ready'],
-            'blockers': v['blockers'], 'findings': v['findings'], 'flags': flags, 'summary': summary, 'trace': agent.trace}
+            'blockers': v['blockers'], 'findings': v['findings'], 'flags': flags, 'summary': summary, 'written_by': written_by,
+            'trace': agent.trace}

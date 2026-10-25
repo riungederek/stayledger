@@ -18,6 +18,14 @@ REVIEW = {'items': [
                   {'doc_id': 'DOC-3', 'kind': 'estimate', 'summary': 'Cleaner quote: $650 for the sofa.'}]}
 
 
+class FakeModel:
+    model = 'fake-ollama'
+    def __init__(self, replies): self.replies, self.asked = replies, []
+    def complete(self, system, prompt, schema):
+        self.asked.append(schema['title'])
+        return self.replies[schema['title']]
+
+
 class ClaimFlowTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -41,11 +49,18 @@ class ClaimFlowTests(unittest.TestCase):
         self.assertEqual([m['id'] for m in guest['messages']], ['MSG-1'])  # the held Airbnb fallback stays hidden
         self.assertEqual(self.flow.view(case, 'airbnb')['messages'], [])
         self.flow.respond(case, 'guest', 'agreed')
-        self.assertEqual(self.flow.view(case)['money_status'], 'agreed')
+        v = self.flow.view(case)
+        self.assertEqual(v['money_status'], 'agreed')
+        steps = {s['key']: s for s in v['pipeline']}
+        finance = steps['finance']  # waiting for money is standing by, not working
+        self.assertEqual((steps['policy']['state'], self.flow.running), ('idle', {}))  # policy waits for the money
+        self.assertEqual((finance['state'], finance['detail']), ('idle', 'Standing by until the money arrives'))
         self.flow.pay(case, 'guest')
+        self.flow.threads[case].join(5)
         v = self.flow.view(case)
         self.assertEqual((v['money_status'], v['finances']['received_cents'], v['status']), ('received', 65000, 'reconciled'))
         self.assertEqual([s['state'] for s in v['pipeline']][-1], 'done')
+        self.assertNotIn('working', [s['state'] for s in v['pipeline']])
         self.assertNotIn('airbnb', [s['key'] for s in v['pipeline']])
         with self.assertRaisesRegex(DomainError, 'Nothing is outstanding'):
             self.flow.pay(case, 'guest')
@@ -62,7 +77,7 @@ class ClaimFlowTests(unittest.TestCase):
         self.flow.pay(case, 'airbnb')
         v = self.flow.view(case)
         self.assertEqual((v['money_status'], v['finances']['received_cents']), ('received', 65000))
-        self.assertEqual([s['key'] for s in v['pipeline']], ['pricing', 'investigator', 'host', 'coordinator', 'guest', 'airbnb', 'finance'])
+        self.assertEqual([s['key'] for s in v['pipeline']], ['pricing', 'investigator', 'host', 'coordinator', 'guest', 'airbnb', 'finance', 'policy'])
 
     def test_host_must_approve_exactly_the_drafts_and_answers_are_final(self):
         case = self.flow.open(self.flow.remember_review(CLAIM, DOCS, REVIEW))
@@ -76,6 +91,51 @@ class ClaimFlowTests(unittest.TestCase):
             self.flow.respond(case, 'guest', 'refused')
         with self.assertRaisesRegex(DomainError, 'already opened'):
             self.flow.open('R-unknown')
+
+
+class ModelFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.model = FakeModel({'summary': {'summary': 'The sofa stain is new; $650.00 is supported.'},
+                                'draft': {'body': 'Hello, we found a new wine stain on the sofa after your stay. The repair is $650.00. Could you cover it?'},
+                                'policy_review': {'lesson': 'Check-in photos settled this quickly.', 'proposal': 'require_inventory',
+                                                  'reason': 'Ask for inventory records.'}})
+        self.flow = ClaimFlow(Service(Path(self.temp.name) / 'model.sqlite'), self.model)
+
+    def tearDown(self): self.temp.cleanup()
+
+    def test_agents_use_the_model_and_policy_runs_only_after_the_money(self):
+        case = self.flow.open(self.flow.remember_review(CLAIM, DOCS, REVIEW))
+        self.flow.prepare(case)
+        v = self.flow.view(case)
+        self.assertIn('written by fake-ollama', v['notes'][-1]['text'])
+        self.assertTrue(v['messages'][0]['body'].startswith('Hello, we found a new wine stain'))
+        self.flow.send(case, {m['id']: m['content_hash'] for m in v['messages']})
+        self.flow.respond(case, 'guest', 'agreed')
+        self.assertNotIn('policy_review', self.model.asked)  # the policy agent has not run before the money
+        self.flow.pay(case, 'guest')
+        self.flow.threads[case].join(5)
+        self.assertEqual(self.model.asked[-1], 'policy_review')
+        v = self.flow.view(case)
+        policy = v['pipeline'][-1]
+        self.assertEqual((policy['key'], policy['state'], v['closed']), ('policy', 'done', True))
+        # the model asked for require_inventory, but nobody had to correct the evidence: code downgrades it
+        self.assertEqual((self.flow.policy[case]['proposal'], self.flow.policy[case]['policy_id']), ('no_change', None))
+        self.assertIn('Policy agent', [n['who'] for n in v['notes']])
+
+    def test_unsafe_model_text_falls_back_to_the_template(self):
+        self.model.replies['draft'] = {'body': 'Please wire $5,000.00 to my bank account today or else, and $650.00 too.'}
+        case = self.flow.open(self.flow.remember_review(CLAIM, DOCS, REVIEW))
+        self.flow.prepare(case)
+        v = self.flow.view(case)
+        self.assertTrue(v['messages'][0]['body'].startswith('Hi, after your stay'))
+        self.assertIn('template (model text failed checks)', v['notes'][-1]['text'])
+
+    def test_placeholder_text_is_not_sent(self):
+        self.model.replies['draft'] = {'body': 'Hello, the sofa repair after your stay is $650.00. Could you cover it? Best regards, [Host Name]'}
+        case = self.flow.open(self.flow.remember_review(CLAIM, DOCS, REVIEW))
+        self.flow.prepare(case)
+        self.assertNotIn('[Host Name]', self.flow.view(case)['messages'][0]['body'])
 
 
 if __name__ == '__main__':

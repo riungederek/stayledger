@@ -1,4 +1,4 @@
-"""Model providers. Default is a local Ollama server; set STAYLEDGER_MODEL_PROVIDER=claude for Claude.
+"""Model provider: a local Ollama server on this machine. No cloud model, no API key (team decision).
 
 Every provider has complete(system, prompt, schema) -> dict: one JSON object matching `schema`.
 Model output is untrusted: the agent turns it into a Proposal, which AgentRun and Service validate.
@@ -38,30 +38,7 @@ class OllamaProvider:
         return parse_json(data['message']['content'], schema)
 
 
-class ClaudeProvider:
-    def __init__(self, model=None, client=None):
-        self.model = model or os.environ.get('STAYLEDGER_CLAUDE_MODEL', 'claude-opus-5-5')
-        if client is None:
-            try:
-                import anthropic  # optional; the default Ollama path stays stdlib-only
-            except ImportError as exc:
-                raise DomainError('Claude provider needs `pip install anthropic`') from exc
-            client = anthropic.Anthropic()
-        self.client = client
-
-    def complete(self, system, prompt, schema):
-        response = self.client.beta.messages.create(
-            model=self.model, max_tokens=16000, system=system,
-            messages=[{'role': 'user', 'content': prompt}],
-            output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': schema}},
-            # On a safety decline, the API re-runs the request on Anthropic's recommended fallback model.
-            betas=['server-side-fallback-2026-07-01'], fallbacks='default')
-        require(response.stop_reason != 'refusal', 'Model declined the request; escalate to a human')
-        require(response.stop_reason != 'max_tokens', 'Model output was cut off; retry or escalate')
-        return parse_json(''.join(b.text for b in response.content if b.type == 'text'), schema)
-
-
-PROVIDERS = {'ollama': OllamaProvider, 'claude': ClaudeProvider}
+PROVIDERS = {'ollama': OllamaProvider}
 
 
 def get_provider(name=None):

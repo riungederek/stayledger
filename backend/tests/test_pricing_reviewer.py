@@ -3,7 +3,7 @@ import threading
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
-from stayledger.agents.pricing_reviewer import OUTPUT_SCHEMA, build_request, review, to_ollama
+from stayledger.agents.pricing_reviewer import OLLAMA_MODEL, OUTPUT_SCHEMA, build_request, review, to_ollama
 from stayledger.domain import DomainError
 from stayledger.pricing import load_reference
 from stayledger.pricing_demo import make_handler
@@ -38,7 +38,7 @@ def fake(extraction, stop='end_turn'):
     calls = []
     def client(body):
         calls.append(body)
-        return {'model': 'claude-opus-5-5', 'stop_reason': stop, 'usage': {},
+        return {'model': 'ollama/test', 'stop_reason': stop, 'usage': {},
                 'content': [{'type': 'thinking', 'thinking': ''}, {'type': 'text', 'text': json.dumps(extraction)}]}
     client.calls = calls
     return client
@@ -53,7 +53,7 @@ def extraction(*items, injected=False):
 class PricingReviewerTests(unittest.TestCase):
     def test_request_uses_structured_output_cached_reference_and_labelled_attachments(self):
         body = build_request(FLOOR, [PHOTO, QUOTE], REF)
-        self.assertEqual(body['model'], 'claude-opus-5-5')
+        self.assertEqual(body['model'], OLLAMA_MODEL)
         self.assertEqual(body['output_config']['format']['type'], 'json_schema')
         self.assertEqual(body['system'][0]['cache_control'], {'type': 'ephemeral'})
         self.assertIn('hardwood_spot_repair', body['system'][0]['text'])

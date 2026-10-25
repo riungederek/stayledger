@@ -5,9 +5,11 @@ held Airbnb fallback). After that the agents run on their own: the guest's Agree
 Disagree releases the fallback to the Airbnb desk, and Send money posts a simulated bank deposit that the finance agent
 matches inside the host's limits. Nothing is sent outside the app; guest and Airbnb screens are in-app simulations.
 """
+import threading
 import uuid
+from contextlib import contextmanager
 from datetime import date
-from .agents import claims_coordinator, evidence_investigator, finance_agent
+from .agents import claims_coordinator, evidence_investigator, finance_agent, policy_agent
 from .domain import DomainError, require
 from .service import KINDS, now
 
@@ -30,8 +32,8 @@ def assertion(item):
 class ClaimFlow:
     def __init__(self, service, provider=None):
         self.svc, self.provider = service, provider
-        # ponytail: in-memory reviews and agent notes; persist them when the dashboard needs history across restarts.
-        self.reviews, self.notes = {}, {}
+        # ponytail: in-memory reviews, notes, running agents and policy reviews; persist them when history must survive restarts.
+        self.reviews, self.notes, self.running, self.policy, self.threads = {}, {}, {}, {}, {}
         # Demo setup: the host's finance limits, proposed and activated by two different people (replays are no-ops).
         self.svc.command('setup-sam', 'finance_reviewer', 'propose_sandbox', '', {'id': 'SB-HOST', 'sandbox': LIMITS}, 'setup:sb')
         self.svc.command('setup-dana', 'finance_reviewer', 'activate_sandbox', '', {'id': 'SB-HOST'}, 'setup:sb-on')
@@ -48,9 +50,19 @@ class ClaimFlow:
     def _note(self, case_id, who, text):
         self.notes.setdefault(case_id, []).append({'who': who, 'text': text, 'at': now()})
 
+    @contextmanager
+    def _working(self, case_id, agent):
+        """Marks an agent as running on a case for exactly as long as its code runs; the dashboard reads this."""
+        self.running[case_id] = agent
+        try:
+            yield
+        finally:
+            self.running.pop(case_id, None)
+
     def _investigate(self, case_id):
-        out = evidence_investigator.run(self.svc, case_id, self.provider)
-        self._note(case_id, 'Evidence investigator', out['summary'])
+        with self._working(case_id, 'investigator'):
+            out = evidence_investigator.run(self.svc, case_id, self.provider)
+        self._note(case_id, 'Evidence investigator', f"{out['summary']} (written by {out['written_by']})")
 
     def open(self, review_id):
         """Create the case from a stored review (never from browser-supplied amounts) and run the investigator."""
@@ -97,9 +109,11 @@ class ClaimFlow:
         """Host approves the supported amount; the coordinator drafts the guest request and the held Airbnb fallback."""
         self._cmd(HOST, 'approve_request', case_id, {})
         self._note(case_id, 'Host', f"Approved {money(self.svc.get(case_id)['case']['approval']['amount_cents'])}")
-        g = claims_coordinator.draft_guest_request(self.svc, case_id)['message']
-        f = claims_coordinator.draft_platform_fallback(self.svc, case_id)['message']
-        self._note(case_id, 'Claims coordinator', f"Drafted {g['id']} to the guest and {f['id']} for Airbnb (held unless the guest declines)")
+        with self._working(case_id, 'coordinator'):
+            g = claims_coordinator.draft_guest_request(self.svc, case_id, provider=self.provider)
+            f = claims_coordinator.draft_platform_fallback(self.svc, case_id, provider=self.provider)
+        self._note(case_id, 'Claims coordinator', f"Drafted {g['message']['id']} to the guest and {f['message']['id']} for Airbnb "
+                                                  f"(held unless the guest declines), written by {g['written_by']}")
 
     def send(self, case_id, hashes):
         """One host approval of the exact texts shown. The guest request is delivered; the fallback waits."""
@@ -135,11 +149,29 @@ class ClaimFlow:
             'counterparty': 'AIRBNB PAYMENTS' if to == 'platform' else f'GUEST {case_id}',
             'memo': 'AIRBNB PAYOUT' if to == 'platform' else 'GUEST PAYMENT'})
         self._note(case_id, 'Bank (simulated)', f"Deposit {bank_id} of {money(st['allocations'][to])} arrived")
-        out = finance_agent.run(self.svc, self.provider, f'pay:{bank_id}')
+        with self._working(case_id, 'finance'):
+            out = finance_agent.run(self.svc, self.provider, f'pay:{bank_id}')
         if bank_id in out['acted']:
             self._note(case_id, 'Finance agent', f"Matched {bank_id} to {case_id} and booked it: {self.svc.read('explain', out['acted'][bank_id])['story']}")
         elif bank_id in out['escalated']:
             self._note(case_id, 'Finance agent', f"Escalated {bank_id} to the host: {self.svc.read('explain', out['escalated'][bank_id])['story']}")
+        f = self.svc.get(case_id)['finances']
+        if f['agreed_cents'] and not f['outstanding_cents']:  # every party is done: only now does the policy agent start
+            self.running[case_id] = 'policy'
+            self.threads[case_id] = threading.Thread(target=self._review, args=(case_id,), daemon=True)
+            self.threads[case_id].start()
+
+    def _review(self, case_id):
+        try:
+            out = policy_agent.review(self.svc, case_id, self.provider)
+            self.policy[case_id] = out
+            change = f"proposed {out['policy_id']} for a policy owner to test and activate" if out['policy_id'] else 'no rule change'
+            self._note(case_id, 'Policy agent', f"{out['lesson']} Result: {change} (written by {out['written_by']})")
+        except DomainError as exc:
+            self.policy[case_id] = {'lesson': str(exc), 'proposal': 'no_change', 'policy_id': None}
+            self._note(case_id, 'Policy agent', f'Could not review: {exc}')
+        finally:
+            self.running.pop(case_id, None)
 
     def view(self, case_id, audience='host'):
         g = self.svc.get(case_id)
@@ -163,35 +195,47 @@ class ClaimFlow:
                 'approved_cents': (c['approval'] or {}).get('amount_cents'), 'messages': msgs, 'replies': replies,
                 'payers': sorted((c['settlement'] or {}).get('allocations', {})), 'finances': f,
                 'money_status': 'received' if f['agreed_cents'] and not f['outstanding_cents'] else 'agreed' if f['agreed_cents'] else 'none',
-                'pipeline': pipeline(c, f), 'notes': self.notes.get(case_id, [])}
+                'closed': case_id in self.policy,
+                'pipeline': pipeline(c, f, self.running.get(case_id), self.policy.get(case_id)), 'notes': self.notes.get(case_id, [])}
 
 
-def pipeline(c, f):
-    """Which agents and people have actually acted on this case, which one is up now, and which are still waiting."""
+def pipeline(c, f, running=None, policy=None):
+    """What has actually happened on the case. States: done; working (its code is running right now on the server);
+    turn (a person must act next); idle (not started, or standing by until someone else acts)."""
     msgs, replies = c.get('messages', []), c.get('replies', [])
     guest = next((r for r in replies if r['from'] == 'guest' and r.get('stance')), None)
     platform_live = any(m['to'] == 'platform' and m['status'] == 'delivered' for m in msgs)
     airbnb = next((r for r in replies if r['from'] == 'platform' and r.get('stance')), None)
     paid = bool(f['agreed_cents']) and not f['outstanding_cents']
+    drafted = bool(msgs)
     sent = any(m['status'] in ('delivered', 'held') for m in msgs)
     v = c['verification'] or {}
-    steps = [('pricing', 'Pricing reviewer', 'agent', 'done', 'Cited a fair amount for each item'),
-             ('investigator', 'Evidence investigator', 'agent', 'done' if v.get('ready') else 'active',
-              f"Supported ${v.get('proposed_cents', 0) / 100:,.2f}" if v.get('ready') else 'Needs your ruling on an item'),
-             ('host', 'You approve', 'host', 'done' if sent else 'active' if v.get('ready') else 'waiting',
-              'Approved the amount and exact texts' if sent else 'Approve the amount and messages'),
-             ('coordinator', 'Claims coordinator', 'agent', 'done' if guest else 'active' if sent else 'waiting',
-              'Sent to Airbnb after the guest declined' if platform_live else 'Request delivered to the guest' if sent else 'Drafts the messages'),
-             ('guest', 'Guest', 'party', 'done' if guest else 'active' if sent else 'waiting',
-              {'agreed': 'Agreed to pay', 'refused': 'Declined'}.get(guest and guest['stance'], 'Deciding')),
-             ]
-    if platform_live:
-        steps.append(('airbnb', 'Airbnb desk', 'party', 'done' if airbnb else 'active',
-                      {'agreed': 'Agreed to pay', 'refused': 'Declined'}.get(airbnb and airbnb['stance'], 'Reviewing the claim')))
     payer_agreed = (guest and guest['stance'] == 'agreed') or (airbnb and airbnb['stance'] == 'agreed')
-    steps.append(('finance', 'Finance agent', 'agent', 'done' if paid else 'active' if payer_agreed else 'waiting',
-                  f"Matched ${f['received_cents'] / 100:,.2f}: received" if paid else 'Waiting for the money' if payer_agreed else 'Matches the payment when it lands'))
-    return [{'key': k, 'label': l, 'kind': kind, 'state': st, 'detail': d} for k, l, kind, st, d in steps]
+    answer = {'agreed': 'Agreed to pay', 'refused': 'Declined'}
+    steps = [('pricing', 'Pricing reviewer', 'agent', 'done', 'Cited a fair amount for each item'),
+             ('investigator', 'Evidence investigator', 'agent', 'done',
+              f"Supported ${v.get('proposed_cents', 0) / 100:,.2f}" if v.get('ready') else 'Flagged an item for your ruling'),
+             ('host', 'You approve', 'host', 'done' if sent else 'turn',
+              'Approved the amount and exact texts' if sent else 'Approve the drafts' if drafted else
+              'Approve the amount' if v.get('ready') else 'Rule on the flagged item'),
+             ('coordinator', 'Claims coordinator', 'agent', 'done' if drafted else 'idle',
+              'Sent the claim to Airbnb after the guest declined' if platform_live else 'Delivered the request to the guest' if sent
+              else 'Drafted the messages' if drafted else 'Drafts once you approve the amount'),
+             ('guest', 'Guest', 'party', 'done' if guest else 'turn' if sent else 'idle',
+              answer[guest['stance']] if guest else 'Deciding on their screen' if sent else 'Not contacted yet')]
+    if platform_live:
+        steps.append(('airbnb', 'Airbnb desk', 'party', 'done' if airbnb else 'turn',
+                      answer[airbnb['stance']] if airbnb else 'Reviewing the claim on its screen'))
+    steps.append(('finance', 'Finance agent', 'agent', 'done' if paid else 'idle',
+                  f"Matched ${f['received_cents'] / 100:,.2f}: received" if paid else
+                  'Standing by until the money arrives' if payer_agreed else 'Matches the payment when it lands'))
+    steps.append(('policy', 'Policy agent', 'agent', 'done' if policy else 'idle',
+                  ('Proposed a rule change for review' if policy['policy_id'] else 'Reviewed the case: no rule change') if policy
+                  else 'Reviews the case once every party is done'))
+    work = {'investigator': 'Checking the evidence with the model', 'coordinator': 'Writing the messages with the model',
+            'finance': 'Matching the deposit to the case', 'policy': 'Reviewing the closed case with the model'}
+    return [{'key': k, 'label': l, 'kind': kind, 'state': 'working' if k == running else st,
+             'detail': work[k] if k == running else d} for k, l, kind, st, d in steps]
 
 
 def safe(fn, *args):

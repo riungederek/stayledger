@@ -37,7 +37,7 @@ assert.match(app.innerHTML,/Sofa arm &lt;repair&gt;/,'typed values survive re-re
 handlers.change({target:{id:'files',files:[{name:'tear.jpg',type:'image/jpeg'}],value:''}});await new Promise(r=>setTimeout(r,0));
 click({act:'run'});assert.match(app.innerHTML,/Your agents are reviewing the claim/);
 assert.match(app.innerHTML,/Evidence investigator/);assert.match(app.innerHTML,/Claims coordinator/);assert.match(app.innerHTML,/Finance agent/);
-assert.match(app.innerHTML,/Reading DOC-2/,'tasks name the uploaded files');assert.match(app.innerHTML,/start after you open the case/,'only the pricing reviewer is shown working');
+assert.match(app.innerHTML,/Reviewing DOC-2 and 1 item with the model/,'the one real task names the uploaded files');assert.match(app.innerHTML,/start after you open the case/,'only the pricing reviewer is shown working');
 
 // Past claims tab: samples, outcome recording, sample removal.
 click({tab:'past'});assert.match(app.innerHTML,/Past claims/);assert.match(app.innerHTML,/Broken microwave tray/);assert.match(app.innerHTML,/Sample/);
