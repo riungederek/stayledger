@@ -4,16 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How Stayledger works</title>
-<meta name="description" content="How a damage claim moves between the guest, the host, Airbnb and Stayledger's four agents, step by step.">
+<meta name="description" content="One damage claim through Airbnb's three-stage process, step by step: the work a claims and finance team does by hand, and what Stayledger's agents do instead.">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-/* Colors: Radix Colors (radix-ui.com/colors), slate neutrals, indigo accent, green/amber status. */
+/* Colors: Radix Colors (radix-ui.com/colors), slate neutrals, indigo accent. Actor colors follow the Airbnb flowchart legend. */
 :root{
   --bg:#f9f9fb;--surface:#fff;--surface-2:#f0f0f3;--line:#e0e1e6;--line-strong:#cdced6;
   --text:#1c2024;--text-2:#60646c;--text-3:#80838d;
   --accent:#3e63dd;--accent-soft:#edf2fe;--accent-text:#3a5bc7;
-  --human:#ab6400;--human-soft:#fff7c2;
+  --host:#0d9b8a;--host-soft:#e0f8f3;--host-text:#008573;
+  --guest:#ab6400;--guest-soft:#fff7c2;--guest-text:#ab6400;
+  --airbnb:#6e56cf;--airbnb-soft:#f4f0fe;--airbnb-text:#6550b9;
+  --ok:#218358;--ok-soft:#e6f6eb;--bad:#ce2c31;--bad-soft:#feebec;
   --shadow:0 1px 2px rgb(28 32 36 / .05),0 8px 24px rgb(28 32 36 / .04);
   --sans:'Geist',ui-sans-serif,system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,monospace;
   color-scheme:light;
@@ -22,7 +25,10 @@
   --bg:#111113;--surface:#18191b;--surface-2:#212225;--line:#2e3135;--line-strong:#43484e;
   --text:#edeef0;--text-2:#b0b4ba;--text-3:#7b8089;
   --accent:#3e63dd;--accent-soft:#182449;--accent-text:#9eb1ff;
-  --human:#ffca16;--human-soft:#302008;
+  --host:#0bd8b6;--host-soft:#0d2d2a;--host-text:#0bd8b6;
+  --guest:#ffca16;--guest-soft:#302008;--guest-text:#ffca16;
+  --airbnb:#9b8ef3;--airbnb-soft:#221a43;--airbnb-text:#baa7ff;
+  --ok:#3dd68c;--ok-soft:#132d21;--bad:#ff9592;--bad-soft:#3b1219;
   --shadow:0 1px 2px rgb(0 0 0 / .4);
   color-scheme:dark;
 }}
@@ -32,10 +38,11 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em}
 p{margin:0;color:var(--text-2)}
 a{color:inherit}
 .ph{line-height:1}
-.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
-.top{height:60px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--surface)}
+.top{height:60px;display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--surface)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
 .brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.02em;text-decoration:none}
 .mark{width:22px;height:22px;border-radius:6px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px}
@@ -43,107 +50,131 @@ a{color:inherit}
 .btn:hover{background:var(--surface-2)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 
-.hero{padding-top:56px;padding-bottom:28px}
-.hero h1{font-size:clamp(28px,4vw,40px);line-height:1.15;max-width:22ch}
-.hero p{margin-top:12px;font-size:17px;max-width:56ch}
+.hero{padding-top:56px;padding-bottom:32px}
+.eyebrow{font-size:13px;font-weight:500;color:var(--accent-text)}
+.hero h1{font-size:clamp(28px,4vw,42px);line-height:1.12;max-width:20ch;margin-top:10px}
+.hero>p{margin-top:14px;font-size:17px;max-width:62ch}
 
-.player{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:stretch;padding-bottom:64px}
-.stage{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:28px;min-height:460px;overflow:hidden}
-.grid{position:relative;z-index:1;display:grid;gap:24px 44px;height:100%;
-  grid-template-columns:150px minmax(0,1fr) 160px;
-  grid-template-areas:"guest stay host" "airbnb stay host" "bank stay host"}
-.node{position:relative;align-self:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .3s,box-shadow .3s,opacity .3s,transform .3s}
-.node .ph{font-size:20px;color:var(--text-2)}
-.node b{display:block;font-size:14px;font-weight:600;margin-top:6px}
-.node small{display:block;font-size:12px;color:var(--text-3);line-height:1.4;margin-top:2px}
-.node .kind{position:absolute;top:10px;right:10px;font-size:11px;color:var(--text-3)}
-.node.person .kind{color:var(--human)}
-.dim .node{opacity:.45}
-.dim .node.on{opacity:1}
-.node.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.node.on .ph{color:var(--accent-text)}
-.node.person.on{border-color:var(--human);box-shadow:0 0 0 3px var(--human-soft)}
-.node.person.on .ph{color:var(--human)}
-[data-n=guest]{grid-area:guest}[data-n=airbnb]{grid-area:airbnb}[data-n=bank]{grid-area:bank}[data-n=host]{grid-area:host}
-.stay{grid-area:stay;align-self:stretch;border:1px dashed var(--line-strong);border-radius:14px;padding:14px;display:grid;gap:10px;background:var(--surface-2)}
-.stay>header{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
-.stay>header .mark{width:18px;height:18px;font-size:10px;border-radius:5px}
-.stay .node{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:10px 14px}
-.stay .node .ph{grid-row:span 2}
-.stay .node b{margin:0}
-.record{font-size:12px;color:var(--text-3);display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
-.record .ph{font-size:16px}
-.thinking::after{content:"";position:absolute;inset:-1px;border-radius:12px;border:1px solid var(--accent);animation:ping 1.4s ease-out infinite;pointer-events:none}
-@keyframes ping{from{opacity:.7;transform:scale(1)}to{opacity:0;transform:scale(1.06)}}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px}
+.team{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:22px 24px;box-shadow:var(--shadow)}
+.team.with{background:var(--accent-soft);border-color:transparent;box-shadow:none}
+.team h2{font-size:15px;display:flex;align-items:center;gap:8px}
+.team .big{font:500 34px var(--mono);letter-spacing:-.03em;margin:14px 0 2px}
+.team .big small{font:400 14px var(--sans);color:var(--text-2);letter-spacing:0;margin-left:6px}
+.roles{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.roles li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.roles .ph{font-size:18px;color:var(--text-3);margin-top:2px}
+.team.with .roles .ph{color:var(--accent-text)}
+.roles b{font-weight:600}
+.roles span{color:var(--text-2)}
+.note{font-size:12px;color:var(--text-3);margin-top:12px}
 
-svg.wires{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.wires path{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-dasharray:4 5}
-.wires path.live{stroke:var(--accent);stroke-dasharray:none;stroke-width:2}
-.packet{position:absolute;left:0;top:0;z-index:2;offset-rotate:0deg;offset-anchor:50% 50%;font:500 12px var(--mono);white-space:nowrap;padding:4px 9px;border-radius:999px;background:var(--accent);color:#fff;box-shadow:0 4px 14px rgb(62 99 221 / .3)}
+.walk{padding:56px 0 72px;border-top:1px solid var(--line)}
+.walk h2.title{font-size:28px;max-width:28ch;line-height:1.2}
+.walk>.wrap>p{margin-top:10px;max-width:64ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:18px;font-size:13px;color:var(--text-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;border:1.5px solid;display:inline-block}
+.legend .end i{border-radius:50%}
+.controls{display:flex;align-items:center;gap:8px;margin-top:20px}
+.controls .count{font:12px var(--mono);color:var(--text-3);margin-left:4px}
 
-.side{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
-.narr{padding:22px 22px 18px;flex:1}
-.narr .who{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text)}
-.narr .who.person{background:var(--human-soft);color:var(--human)}
-.narr .who.external{background:var(--surface-2);color:var(--text-2)}
-.narr h2{font-size:19px;margin:12px 0 8px;line-height:1.3}
-.narr p{font-size:14px}
-.narr .gate{margin-top:14px;display:flex;gap:8px;font-size:13px;color:var(--human);align-items:flex-start}
-.narr .gate .ph{font-size:16px;margin-top:2px}
-.fade{animation:fade .35s ease both}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:28px;align-items:start;margin-top:20px}
+.stage+.stage{margin-top:28px}
+.stage>header{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.stage>header b{font:500 12px var(--mono);color:var(--text-3)}
+.stage>header h3{font-size:17px}
+.stage>p{font-size:13px;margin:-6px 0 12px}
+.flow{list-style:none;margin:0;padding:0;display:grid;gap:10px;position:relative}
+.flow::before{content:"";position:absolute;left:22px;top:10px;bottom:10px;width:1.5px;background:var(--line-strong)}
+.step{position:relative;display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;background:var(--surface);padding:11px 14px 11px 16px;transition:border-color .2s,box-shadow .2s,opacity .2s}
+.step:hover{border-color:var(--line-strong);border-left-color:var(--c)}
+.step.host{--c:var(--host);--cs:var(--host-soft);--ct:var(--host-text)}
+.step.guest{--c:var(--guest);--cs:var(--guest-soft);--ct:var(--guest-text)}
+.step.airbnb{--c:var(--airbnb);--cs:var(--airbnb-soft);--ct:var(--airbnb-text)}
+.step.okend{--c:var(--ok);--cs:var(--ok-soft);--ct:var(--ok)}
+.step .meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ct);font-weight:500}
+.step .meta .ph{font-size:14px}
+.step .meta .k{margin-left:auto;font:11px var(--mono);color:var(--text-3)}
+.step>b{display:block;font-size:14px;font-weight:600;margin-top:3px;line-height:1.4}
+.step.on{border-color:var(--c);box-shadow:0 0 0 3px var(--cs)}
+.step.past{opacity:.72}
+.branches{display:grid;gap:5px;margin-top:9px}
+.br{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--text-3);line-height:1.4}
+.br .ph{font-size:13px}
+.br.taken{color:var(--text);font-weight:500}
+.br.taken .ph{color:var(--ct)}
+.end{display:inline-flex;align-items:center;font-size:11.5px;font-weight:500;padding:1px 8px;border-radius:999px;border:1px solid}
+.end.good{color:var(--ok);background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.end.bad{color:var(--bad);background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.end.next{color:var(--text-2);border-style:dashed;border-color:var(--line-strong)}
+
+.panel{position:sticky;top:20px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.detail{padding:20px 22px}
+.detail .where{font:12px var(--mono);color:var(--text-3)}
+.detail h3{font-size:18px;line-height:1.3;margin-top:6px}
+.detail .rule{font-size:13px;margin-top:8px;display:flex;gap:8px}
+.detail .rule .ph{font-size:15px;margin-top:2px;color:var(--text-3)}
+.side{margin-top:16px;border-radius:12px;padding:14px 16px}
+.side.manual{background:var(--surface-2)}
+.side.agent{background:var(--accent-soft)}
+.side header{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--text-2)}
+.side.agent header{color:var(--accent-text)}
+.side header .t{margin-left:auto;font:12px var(--mono)}
+.side .who{font-size:14px;font-weight:600;margin-top:6px;color:var(--text)}
+.side p{font-size:13.5px;margin-top:4px}
+.side .human{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--accent) 22%,transparent);font-size:13px;color:var(--text)}
+.side .human .ph{font-size:15px;color:var(--guest);margin-top:2px}
+.fade{animation:fade .3s ease both}
 @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.ledger{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
-.ledger div{padding:12px 16px}
-.ledger div:nth-child(odd){border-right:1px solid var(--line)}
-.ledger div:nth-child(n+3){border-top:1px solid var(--line)}
-.ledger span{font-size:12px;color:var(--text-3)}
-.ledger b{display:block;font:500 18px var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px;transition:color .3s}
-.ledger b.bump{color:var(--accent-text)}
-.controls{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
-.controls .btn{padding:6px 9px}
-.controls .count{margin-left:auto;font:12px var(--mono);color:var(--text-3)}
-.track{display:grid;grid-auto-flow:column;gap:4px;padding:0 16px 14px;background:var(--surface-2)}
-.track button{height:4px;border:0;padding:0;border-radius:2px;background:var(--line-strong);cursor:pointer}
-.track button.done{background:var(--accent)}
+.tally{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.tally div{padding:11px 16px}
+.tally div:nth-child(odd){border-right:1px solid var(--line)}
+.tally div:nth-child(n+3){border-top:1px solid var(--line)}
+.tally span{font-size:12px;color:var(--text-3)}
+.tally b{display:block;font:500 17px var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:1px}
+.tally .time b.hand{color:var(--text-2)}
+.tally .time b.you{color:var(--accent-text)}
+.panel .nav{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2)}
+.panel .nav .btn{flex:1;justify-content:center}
 
 .section{padding:64px 0;border-top:1px solid var(--line)}
-.section>.wrap>h2{font-size:28px;max-width:26ch}
-.section>.wrap>p{margin-top:10px;max-width:60ch}
-.agents{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto auto;gap:16px;margin-top:32px}
-.agent{border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--surface)}
-.agent:first-child{grid-row:span 2;background:var(--accent-soft);border-color:transparent}
-.agent:nth-child(4){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.agent .ph{font-size:24px;color:var(--accent-text)}
-.agent h3{font-size:18px;margin:14px 0 6px}
+.section>.wrap>h2{font-size:28px;max-width:28ch;line-height:1.2}
+.section>.wrap>p{margin-top:10px;max-width:62ch}
+.agents{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+.agent{border:1px solid var(--line);border-radius:16px;padding:22px 24px;background:var(--surface)}
+.agent .ph{font-size:22px;color:var(--accent-text)}
+.agent h3{font-size:17px;margin:12px 0 4px}
 .agent p{font-size:14px}
-.agent dl{margin:16px 0 0;display:grid;gap:10px;font-size:14px}
-.agent dt{font-size:12px;color:var(--text-3)}
-.agent dd{margin:2px 0 0;color:var(--text)}
-.gates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:32px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.agent .replaces{margin-top:12px;font-size:13px;color:var(--text-3)}
+.agent .replaces b{color:var(--text-2);font-weight:500}
+.gates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
 .gates div{padding:20px}
 .gates div+div{border-left:1px solid var(--line)}
-.gates .ph{font-size:20px;color:var(--human)}
+.gates .ph{font-size:20px;color:var(--guest)}
 .gates h3{font-size:15px;margin:10px 0 4px}
 .gates p{font-size:13px}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
+.sources p{font-size:14px}
+.sources p+p{margin-top:10px}
 footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--text-3)}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
-@media (max-width:1100px){
-  .player{grid-template-columns:1fr}
-  .grid{gap:20px 36px}
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr}
+  .layout>.panel{display:none}
+  .flow .panel{position:static;margin:2px 0 6px;box-shadow:none;border-color:var(--line-strong)}
 }
 @media (max-width:767px){
   .wrap{padding:0 16px}
-  .hero{padding-top:36px;padding-bottom:20px}
-  .stage{padding:16px}
-  .grid{grid-template-columns:1fr 1fr;grid-template-areas:"host host" "stay stay" "airbnb bank" "guest .";gap:28px 16px}
-  .stay{padding:10px;gap:8px}
-  .stay .node .kind{display:none}
-  .agents,.agent:nth-child(4),.gates{grid-template-columns:1fr}
-  .agent:first-child{grid-row:auto}
+  .hero{padding-top:36px}
+  .compare,.agents,.sources{grid-template-columns:1fr}
+  .gates{grid-template-columns:1fr}
   .gates div+div{border-left:0;border-top:1px solid var(--line)}
+  .flow::before{left:14px}
+  .detail{padding:16px}
 }
-@media (prefers-reduced-motion:reduce){.thinking::after,.fade{animation:none}.node{transition:none}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none}.step{transition:none}}
 </style>
 </head>
 <body>
@@ -154,148 +185,205 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 <main>
   <section class="hero wrap">
-    <h1>How a damage claim moves through Stayledger</h1>
-    <p>Follow one claim from checkout to bank deposit. Agents do the checking and paperwork. People make every decision that matters.</p>
-  </section>
-
-  <section class="wrap player" aria-label="Animated claim walkthrough">
-    <div class="stage" id="stage">
-      <svg class="wires" id="wires" aria-hidden="true"></svg>
-      <div class="grid" id="grid">
-        <div class="node" data-n="guest"><span class="kind">Guest</span><i class="ph ph-user"></i><b>Jordan Ellis</b><small>Stayed Oct 18-21</small></div>
-        <div class="node" data-n="airbnb"><span class="kind">Platform</span><i class="ph ph-buildings"></i><b>Airbnb</b><small>Resolution and host damage protection</small></div>
-        <div class="node" data-n="bank"><span class="kind">Bank</span><i class="ph ph-bank"></i><b>Bank feed</b><small>Incoming deposits</small></div>
-        <div class="stay">
-          <header><span class="mark">S</span>Stayledger</header>
-          <div class="node" data-n="evidence"><span class="kind">Agent</span><i class="ph ph-magnifying-glass"></i><b>Evidence Investigator</b><small>Checks facts and sources</small></div>
-          <div class="node" data-n="coordinator"><span class="kind">Agent</span><i class="ph ph-paper-plane-tilt"></i><b>Claims Coordinator</b><small>Packets and messages</small></div>
-          <div class="node" data-n="finance"><span class="kind">Agent</span><i class="ph ph-calculator"></i><b>Finance Agent</b><small>Matches money to claims</small></div>
-          <div class="node" data-n="policy"><span class="kind">Agent</span><i class="ph ph-lightbulb"></i><b>Policy Agent</b><small>Learns from closed cases</small></div>
-          <div class="record"><i class="ph ph-file-text"></i>Case record: every event, approval and receipt, append-only</div>
-        </div>
-        <div class="node person" data-n="host"><span class="kind">People</span><i class="ph ph-users-three"></i><b>Northstar host team</b><small id="hostsub">Property ops and claims manager</small></div>
+    <div class="eyebrow">How it works</div>
+    <h1>An Airbnb damage claim used to need a back office</h1>
+    <p>Follow one claim through Airbnb's real three-stage process. At every step you can see the work a claims and finance team does by hand, and what Stayledger's agents do instead. People still make every decision that matters.</p>
+    <div class="compare">
+      <div class="team">
+        <h2><i class="ph ph-users-three"></i>By hand</h2>
+        <div class="big num" id="t-hand"></div>
+        <ul class="roles">
+          <li><i class="ph ph-camera"></i><div><b>Property ops</b> <span>walks the unit and photographs damage</span></div></li>
+          <li><i class="ph ph-folders"></i><div><b>Claims coordinator</b> <span>finds old photos, quotes and invoices, files and chases</span></div></li>
+          <li><i class="ph ph-receipt"></i><div><b>Accounts receivable</b> <span>finds each payout in the bank and matches it to the claim</span></div></li>
+          <li><i class="ph ph-book-open"></i><div><b>Bookkeeper</b> <span>adjusts receivables and writes off the shortfall</span></div></li>
+        </ul>
+      </div>
+      <div class="team with">
+        <h2><i class="ph ph-robot"></i>With Stayledger</h2>
+        <div class="big num" id="t-you"></div>
+        <ul class="roles">
+          <li><i class="ph ph-magnifying-glass"></i><div><b>Agents</b> <span>gather evidence, price it, track deadlines, draft every request and match every deposit</span></div></li>
+          <li><i class="ph ph-seal-check"></i><div><b>Your team</b> <span>approves amounts, submits on Airbnb, records outcomes and signs off the close</span></div></li>
+        </ul>
+        <p class="note">Times are illustrative estimates for the example claim below, not measured data.</p>
       </div>
     </div>
-
-    <aside class="side">
-      <div class="narr" id="narr" aria-live="polite"></div>
-      <div class="ledger">
-        <div><span>Reported</span><b id="l-req">$0</b></div>
-        <div><span>Supported by evidence</span><b id="l-sup">$0</b></div>
-        <div><span>Agreed recovery</span><b id="l-agr">$0</b></div>
-        <div><span>Cash received</span><b id="l-rec">$0</b></div>
-      </div>
-      <div class="controls">
-        <button class="btn" id="prev" aria-label="Previous step"><i class="ph ph-caret-left"></i></button>
-        <button class="btn" id="play"><i class="ph ph-pause"></i>Pause</button>
-        <button class="btn" id="next" aria-label="Next step"><i class="ph ph-caret-right"></i></button>
-        <span class="count" id="count"></span>
-      </div>
-      <div class="track" id="track"></div>
-    </aside>
   </section>
 
+  <section class="walk" aria-label="Step-by-step claim walkthrough"><div class="wrap">
+    <h2 class="title">One claim, every step of Airbnb's process</h2>
+    <p>A guest checks out on Oct 21 leaving a stained sofa and a scratched coffee table. The host reports $1,200. Here is where that claim goes, and who does the work at each step.</p>
+    <div class="legend" aria-label="Legend">
+      <span><i style="border-color:var(--host);background:var(--host-soft)"></i>Host acts</span>
+      <span><i style="border-color:var(--guest);background:var(--guest-soft)"></i>Guest acts</span>
+      <span><i style="border-color:var(--airbnb);background:var(--airbnb-soft)"></i>Airbnb acts</span>
+      <span class="end"><i style="border-color:var(--ok);background:var(--ok-soft)"></i>Host gets paid</span>
+      <span class="end"><i style="border-color:var(--bad);background:var(--bad-soft)"></i>Host isn't paid</span>
+    </div>
+    <div class="controls">
+      <button class="btn" id="play"><i class="ph ph-play"></i>Play walkthrough</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="layout">
+      <div id="stages"></div>
+      <aside class="panel" id="panel" aria-live="polite">
+        <div id="detail"></div>
+        <div class="tally">
+          <div><span>Reported</span><b id="l-req">$0</b></div>
+          <div><span>Supported by evidence</span><b id="l-sup">$0</b></div>
+          <div><span>Agreed recovery</span><b id="l-agr">$0</b></div>
+          <div><span>Cash received</span><b id="l-rec">$0</b></div>
+          <div class="time"><span>Team time by hand</span><b class="hand" id="l-hand">0m</b></div>
+          <div class="time"><span>Your time with Stayledger</span><b class="you" id="l-you">0m</b></div>
+        </div>
+        <div class="nav">
+          <button class="btn" id="prev"><i class="ph ph-caret-left"></i>Previous</button>
+          <button class="btn" id="next">Next<i class="ph ph-caret-right"></i></button>
+        </div>
+      </aside>
+    </div>
+  </div></section>
+
   <section class="section"><div class="wrap">
-    <h2>Four agents, each with a narrow job</h2>
+    <h2>Four agents, each replacing a slice of back-office work</h2>
     <p>Each agent can only propose actions inside its own job. The system rejects anything outside it, and every proposal must cite the records it relies on.</p>
     <div class="agents">
-      <article class="agent"><i class="ph ph-magnifying-glass"></i><h3>Evidence Investigator</h3><p>Reads inspections, maintenance logs, estimates and guest statements. Compares dates and item history to separate new damage from damage that was already there.</p>
-        <dl><div><dt>Produces</dt><dd>Item-by-item findings and a supported amount, with sources</dd></div><div><dt>Cannot</dt><dd>Approve its own proposal or decide who is liable</dd></div><div><dt>In the demo</dt><dd>Finds a maintenance log showing the table scratches predate the stay, and cuts $1,200 to $900</dd></div></dl></article>
-      <article class="agent"><i class="ph ph-paper-plane-tilt"></i><h3>Claims Coordinator</h3><p>Picks the recovery route (guest, Airbnb host damage protection, or insurance), builds the claim packet and drafts neutral messages.</p></article>
-      <article class="agent"><i class="ph ph-calculator"></i><h3>Finance Agent</h3><p>Matches bank deposits to agreed recoveries and repair invoices. Rejects duplicates. Approval never counts as cash.</p></article>
-      <article class="agent"><i class="ph ph-lightbulb"></i><div><h3>Policy Agent</h3><p>Looks at closed cases and the corrections people made, then proposes a narrow rule change, tested against past cases before anyone sees it.</p></div><dl><div><dt>Example</dt><dd>Require a pre-arrival condition record before any claim is filed</dd></div><div><dt>Activated by</dt><dd>A policy owner who did not propose it</dd></div></dl></article>
+      <article class="agent"><i class="ph ph-magnifying-glass"></i><h3>Evidence Investigator</h3><p>Pairs every checkout photo with its check-in photo, reads quotes, receipts and maintenance logs, removes damage that was already there, and prices what's left with cited sources.</p><p class="replaces"><b>Replaces:</b> hours of digging through folders and building the claim spreadsheet</p></article>
+      <article class="agent"><i class="ph ph-paper-plane-tilt"></i><h3>Claims Coordinator</h3><p>Tracks the 14-day and next-check-in deadlines, drafts the Resolution Center request, the Involve Airbnb request and every reply, and watches each response window.</p><p class="replaces"><b>Replaces:</b> the claims coordinator's filing, rewriting and chasing</p></article>
+      <article class="agent"><i class="ph ph-calculator"></i><h3>Finance Agent</h3><p>Matches each payout to the claim, tells guest money apart from insurer money, flags charges that can still be reversed during the guest's 60-day appeal window, and explains any shortfall.</p><p class="replaces"><b>Replaces:</b> accounts receivable matching and the bookkeeper's reconciliation</p></article>
+      <article class="agent"><i class="ph ph-lightbulb"></i><h3>Policy Agent</h3><p>Looks at closed claims and what Airbnb asked for or cut, then proposes a narrow rule so the next claim is stronger. It tests the rule on past claims first.</p><p class="replaces"><b>Replaces:</b> lessons that otherwise live in one person's head</p></article>
     </div>
   </div></section>
 
   <section class="section"><div class="wrap">
     <h2>Where people decide</h2>
-    <p>Agents never send, settle or change the rules on their own. These four steps always wait for a named person.</p>
+    <p>Agents never submit, settle or change the rules on their own. These steps always wait for a named person.</p>
     <div class="gates">
-      <div><i class="ph ph-seal-check"></i><h3>Approve the request</h3><p>The claims manager approves the amount. New evidence cancels the approval.</p></div>
-      <div><i class="ph ph-chat-text"></i><h3>Send anything outside</h3><p>Messages to the guest or Airbnb go out only after approval of the exact text.</p></div>
-      <div><i class="ph ph-hand-coins"></i><h3>Record the outcome</h3><p>A finance reviewer records what Airbnb and the guest agreed to pay.</p></div>
-      <div><i class="ph ph-scales"></i><h3>Change a policy</h3><p>A separate policy owner activates or rolls back any rule change.</p></div>
+      <div><i class="ph ph-seal-check"></i><h3>Approve the amount</h3><p>The claims manager approves what to ask for. New evidence cancels the approval.</p></div>
+      <div><i class="ph ph-chat-text"></i><h3>Submit on Airbnb</h3><p>You read the exact text the coordinator drafted and submit it yourself. Stayledger sends nothing.</p></div>
+      <div><i class="ph ph-hand-coins"></i><h3>Record the outcome</h3><p>A finance reviewer records what the guest and Airbnb agreed to pay. Agreed is never counted as cash.</p></div>
+      <div><i class="ph ph-scales"></i><h3>Change a rule</h3><p>Someone other than the proposer activates or rolls back any policy.</p></div>
+    </div>
+  </div></section>
+
+  <section class="section"><div class="wrap">
+    <h2>About the process</h2>
+    <div class="sources">
+      <div><p>The steps follow Airbnb's help articles on guest damage charges and its Host Damage Protection terms, plus host-industry guides, as of October 2026. Check Airbnb's Help Center for current terms.</p><p>Guest charging doesn't apply to stays in China, Japan or India, and Japan uses its own protection program.</p></div>
+      <div><p>Sources disagree in places. Most recent guides give the guest 24 hours to respond to the first request; some older ones say 72. One guide says hosts must involve Airbnb within 30 days of the damage. Airbnb says it finishes a Host Damage Protection request within three months of receiving documentation.</p><p>Airbnb doesn't say publicly whether the host is paid before or after the guest is charged. This page shows the order its terms imply.</p></div>
     </div>
   </div></section>
 </main>
 
-<footer><div class="wrap"><span>All people, properties and outcomes on this page are simulated. Stayledger is not affiliated with Airbnb.</span><a href="index.html">Open the demo</a></div></footer>
+<footer><div class="wrap"><span>The example claim and all amounts are simulated. Stayledger is not affiliated with Airbnb.</span><a href="index.html">Open the demo</a></div></footer>
 
 <script>
-const STEPS=[
- {who:'person',whoLabel:'Host team',on:['host','evidence'],hops:[['host','evidence','Report $1,200']],host:'Property ops files the report',
-  title:'The host reports damage after checkout',body:'Property operations uploads the checkout inspection, photos and two repair estimates: $900 for the sofa and $300 for the coffee table.',led:{req:1200}},
- {who:'agent',whoLabel:'Evidence Investigator',on:['evidence'],think:'evidence',hops:[],
-  title:'The agent checks every record',body:'It reads all eight records and compares dates. A maintenance log (MAINT-088) shows the table scratches were recorded before this stay.'},
- {who:'agent',whoLabel:'Evidence Investigator',on:['evidence','host'],hops:[['evidence','host','Proposal $900']],host:'Claims manager reviews',
-  title:'It proposes $900, with sources',body:'The $300 of earlier damage is removed. Each line cites the record it relies on. The agent cannot approve its own proposal.',gate:'Waiting for the claims manager to approve',led:{sup:900}},
- {who:'person',whoLabel:'Claims manager',on:['host','coordinator'],hops:[['host','coordinator','Approved']],host:'Maya Chen approved $900',
-  title:'A person approves the request',body:'Maya Chen approves $900. The approval is tied to this exact set of evidence, so any new record cancels it.'},
- {who:'agent',whoLabel:'Claims Coordinator',on:['coordinator','airbnb'],hops:[['coordinator','airbnb','Claim packet']],
-  title:'The coordinator files with Airbnb',body:'It picks the host damage protection route, builds the packet with every cited record, and drafts a neutral message. Sending waits for approval of the exact text.',gate:'The host approved the message before it was sent'},
- {who:'external',whoLabel:'Airbnb and guest',on:['airbnb','guest'],hops:[['airbnb','guest','Request $900'],['guest','airbnb','Agrees $200']],
-  title:'Airbnb asks the guest to pay',body:'The guest reviews the evidence and agrees to pay $200.',led:{agr:200}},
- {who:'external',whoLabel:'Airbnb',on:['airbnb','coordinator'],hops:[['airbnb','coordinator','Covers $500']],host:'Finance reviewer records outcome',
-  title:'Airbnb covers $500 more',body:'The coordinator logs Airbnb’s decision as a new record. Agreed recovery is now $700, but no cash has arrived yet.',gate:'A finance reviewer records the agreed amounts',led:{agr:700}},
- {who:'agent',whoLabel:'Finance Agent',on:['bank','finance'],hops:[['bank','finance','+$200'],['bank','finance','+$500']],
-  title:'Money arrives and gets matched',body:'Each deposit is matched to the claim by payer and amount. A second copy of the same deposit would be rejected.',led:{rec:700}},
- {who:'agent',whoLabel:'Finance Agent',on:['finance','host'],hops:[['finance','host','$200 not recovered']],host:'Reviews the close',
-  title:'The case closes with a clear gap',body:'The repair cost $900 and $700 came back. The agent explains the remaining $200 so the team can decide what to do with it.'},
- {who:'agent',whoLabel:'Policy Agent',on:['policy','host'],hops:[['policy','host','New rule proposal']],host:'Policy owner decides',
-  title:'The next case starts smarter',body:'The policy agent proposes requiring a pre-arrival record before any claim, tests it on past cases, and sends it for approval.',gate:'A policy owner who did not propose it activates the rule'},
+// One claim through Airbnb's flow. manual/you are minutes (illustrative). led sets the running totals.
+const STAGES=[
+ {n:1,title:'The host asks the guest to pay',sub:'Host and guest settle it between themselves. Airbnb doesn’t check anything yet.'},
+ {n:2,title:'Airbnb reviews the claim',sub:'The fact-checking happens here, and only if the host escalates.'},
+ {n:3,title:'Collecting the money',sub:'Every route a guest who won’t pay can take, and who covers the cost in the end.'},
 ];
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const $=s=>document.querySelector(s),stage=$('#stage'),wires=$('#wires'),grid=$('#grid');
-const node=n=>grid.querySelector(`[data-n="${n}"]`);
-let i=0,playing=!reduce,timer=null,packets=[];
-const money=n=>'$'+n.toLocaleString('en-US');
+const STEPS=[
+ {stage:1,actor:'host',title:'Host finds damage after checkout',rule:'The clock starts at checkout.',
+  manual:{who:'Property ops',min:30,text:'Walks the unit, photographs the damage, and emails photos and notes to whoever handles claims.'},
+  agent:{who:'You',you:5,text:'Upload the checkout photos and notes in the Claims desk. The agents prepare everything after this.'},led:{req:1200}},
+ {stage:1,actor:'host',title:'Host documents it: before and after photos or video, repair quotes, receipts',
+  manual:{who:'Claims coordinator',min:90,text:'Digs through old inspection folders for before photos, requests repair quotes, checks the maintenance log, and totals the claim in a spreadsheet.'},
+  agent:{who:'Evidence Investigator',you:10,text:'Pairs each after photo with its check-in photo and reads both repair quotes. Maintenance log MAINT-088 shows the table scratches were there before this stay, so it removes $300 and proposes $900, every line citing its source.',human:'The claims manager reviews the sources and approves $900.'},led:{sup:900}},
+ {stage:1,actor:'host',decision:true,title:'Filed in time?',rule:'Requests must be filed within 14 days of checkout, and before the next guest checks in.',
+  branches:[{label:'Yes: within 14 days of checkout',taken:true},{label:'No: over 14 days or after next check-in',end:['bad','Claim isn’t eligible']}],
+  manual:{who:'Claims coordinator',min:10,text:'Keeps checkout dates and next bookings in a spreadsheet. A missed deadline loses the whole claim.'},
+  agent:{who:'Claims Coordinator',you:0,text:'Reads the booking calendar: checkout Oct 21, next check-in Oct 24. The real deadline is Oct 24, not Nov 4, so it marks the claim urgent on day one.'}},
+ {stage:1,actor:'host',title:'Host sends a reimbursement request in the Resolution Center',
+  manual:{who:'Claims coordinator',min:30,text:'Writes the request, re-uploads every photo and quote, and checks the amount against the spreadsheet.'},
+  agent:{who:'Claims Coordinator',you:3,text:'Drafts the request in neutral language, with the cited evidence attached and the approved $900.',human:'You read the exact text and submit it on Airbnb. Stayledger sends nothing itself.'}},
+ {stage:1,actor:'guest',title:'Guest is notified and has about 24 hours to respond',rule:'Most recent guides say 24 hours; some older ones say 72.',
+  manual:{who:'Claims coordinator',min:15,text:'Checks the Resolution Center through the day and chases a reply the next morning.'},
+  agent:{who:'Claims Coordinator',you:0,text:'Tracks the response window and puts the claim back in your queue the moment it closes.'}},
+ {stage:1,actor:'guest',decision:true,title:'Guest response?',
+  branches:[{label:'Pays in full',end:['good','Airbnb pays the host. Closed, never reviewed']},{label:'Pays part, declines with notes, or doesn’t respond',taken:true,note:'This guest pays $200 and declines the rest'}],
+  manual:{who:'Accounts receivable',min:20,text:'Logs the partial payment, then hunts for the $200 inside an Airbnb payout on the bank statement.'},
+  agent:{who:'Finance Agent',you:2,text:'Proposes recording the guest’s $200 as agreed and matches the payout when it lands in the bank feed. A duplicate of the same deposit is rejected.',human:'A finance reviewer records the agreed $200. Only the matched deposit counts as cash.'},led:{agr:200,rec:200}},
+ {stage:1,actor:'host',title:'Host clicks ‘Involve Airbnb’ and files a Host Damage Protection request',rule:'One guide says hosts must involve Airbnb within 30 days of the damage.',
+  branches:[{label:'Go to stage 2',taken:true,end:['next','Stage 2']}],
+  manual:{who:'Claims coordinator',min:45,text:'Rebuilds the packet for Airbnb’s form, rewrites the story, and recalculates the balance after the partial payment.'},
+  agent:{who:'Claims Coordinator',you:3,text:'Reuses the same cited packet and drafts the request for the $700 balance.',human:'You approve the text and click Involve Airbnb yourself.'}},
+ {stage:2,actor:'airbnb',title:'Community Support reviews: did the guest cause it, and is the amount reasonable?',rule:'Airbnb weighs host evidence, guest notes and on-platform messages.',
+  manual:{who:'Claims coordinator',min:20,text:'Follows up by email while the claim sits in review.'},
+  agent:{who:'Claims Coordinator',you:0,text:'Watches the claim status. There is nothing to chase, so nobody spends time on it.'}},
+ {stage:2,actor:'airbnb',decision:true,title:'Enough evidence?',
+  branches:[{label:'No: Airbnb asks for more documents, may contact the guest or others',taken:true,note:'Airbnb asks for the sofa cleaner’s invoice, then re-reviews'},{label:'Yes',end:['next','Decision']}],
+  manual:{who:'Claims coordinator',min:40,text:'Searches email and shared drives for the cleaner’s invoice, scans it and replies.'},
+  agent:{who:'Evidence Investigator',you:5,text:'Already holds invoice INV-2207 from intake. Adding it to the case cancels the old approval, so the total is re-checked and the coordinator drafts the reply.',human:'The claims manager re-approves and you send the reply.'}},
+ {stage:2,actor:'airbnb',decision:true,title:'Decision',
+  branches:[{label:'Denied, and the host doesn’t appeal',end:['bad','Host covers it or turns to insurance or legal options']},{label:'Denied, host appeals',end:['next','Re-review']},{label:'Approved, in full or reduced',taken:true,note:'Approved at $600 of the $700'}],
+  manual:{who:'Claims manager and bookkeeper',min:30,text:'Compares the decision with the claim line by line, decides whether to appeal, and adjusts the receivable in the books.'},
+  agent:{who:'Claims Coordinator and Finance Agent',you:5,text:'Shows exactly which line Airbnb cut ($100 off the table repair) and the evidence behind it, so the appeal decision takes minutes. The Finance Agent updates what is expected.',human:'The claims manager decides not to appeal; a finance reviewer records $600 agreed.'},led:{agr:800}},
+ {stage:3,actor:'guest',title:'Guest gets advance notice and a chance to pay or appeal',
+  manual:{who:'Accounts receivable',min:10,text:'Notes the notice date and sets a reminder to check back.'},
+  agent:{who:'Finance Agent',you:0,text:'Sets the expected payment date and watches for it.'}},
+ {stage:3,actor:'guest',decision:true,title:'Guest response?',rule:'Ignoring Airbnb’s decision is treated the same as losing an appeal.',
+  branches:[{label:'Pays',end:['good','Host paid']},{label:'Appeals and wins',end:['bad','Guest isn’t charged']},{label:'Appeals and loses, or ignores it',taken:true,note:'This guest ignores it'}],
+  manual:{who:'Accounts receivable',min:15,text:'Checks the claim status and chases Airbnb support for an update.'},
+  agent:{who:'Claims Coordinator',you:0,text:'Records that the guest didn’t respond, so Airbnb will charge the guest’s payment method.'}},
+ {stage:3,actor:'airbnb',title:'Airbnb charges the guest’s payment method',rule:'The guest can still appeal for 60 days after the charge.',
+  manual:{who:'Accounts receivable',min:30,text:'Finds $400 inside a combined Airbnb payout, splits it out by hand, and keeps a reminder about the 60-day appeal window.'},
+  agent:{who:'Finance Agent',you:2,text:'Matches the $400 to this claim and marks it reversible until Jan 2, when the guest’s 60-day appeal window closes.',human:'A finance reviewer confirms the match.'},led:{rec:600}},
+ {stage:3,actor:'airbnb',decision:true,title:'Money recovered?',rule:'Host Damage Protection only applies after the guest defaults. Airbnb says it finishes processing within three months of receiving documentation.',
+  branches:[{label:'Yes',end:['good','Host paid']},{label:'No, or stay in China, Japan or India',taken:true,note:'Only $400 of $600 collected. Host Damage Protection pays the other $200 via Airbnb’s insurer'}],
+  manual:{who:'Accounts receivable and bookkeeper',min:40,text:'Tracks the insurer payment for up to three months, then matches it and books it against the claim.'},
+  agent:{who:'Finance Agent',you:2,text:'Matches the $200 Host Damage Protection payout and tags it as insurer money, not guest money.'},led:{rec:800}},
+ {stage:3,actor:'okend',title:'Host reimbursed',
+  manual:{who:'Bookkeeper',min:30,text:'Reconciles the claim, writes off the shortfall, and leaves a note so the next person understands what happened.'},
+  agent:{who:'Finance Agent and Policy Agent',you:5,text:'Closes the claim: $900 supported, $800 received, and a plain explanation of the $100 gap. The Policy Agent sees Airbnb asked for the cleaner’s invoice and proposes attaching invoices to every stain claim up front, tested on past claims first.',human:'A finance reviewer signs off the close. Someone other than the proposer activates the new rule.'}},
+];
+const ACTOR={host:['Host','house-line'],guest:['Guest','user'],airbnb:['Airbnb','buildings'],okend:['Host gets paid','check-circle']};
+const $=s=>document.querySelector(s),money=n=>'$'+n.toLocaleString('en-US');
+const dur=m=>m<60?`${m}m`:`${Math.floor(m/60)}h${m%60?` ${m%60}m`:''}`;
+const narrow=matchMedia('(max-width:980px)');
+let i=0,timer=null;
 
-function anchor(a,b){
-  const s=stage.getBoundingClientRect(),ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();
-  const ca={x:ra.left+ra.width/2-s.left,y:ra.top+ra.height/2-s.top},cb={x:rb.left+rb.width/2-s.left,y:rb.top+rb.height/2-s.top};
-  const horizontal=Math.abs(cb.x-ca.x)>Math.abs(cb.y-ca.y);
-  if(horizontal){const dir=Math.sign(cb.x-ca.x),p1={x:ca.x+dir*ra.width/2,y:ca.y},p2={x:cb.x-dir*rb.width/2,y:cb.y},k=(p2.x-p1.x)/2;
-    return `M${p1.x},${p1.y} C${p1.x+k},${p1.y} ${p2.x-k},${p2.y} ${p2.x},${p2.y}`;}
-  const dir=Math.sign(cb.y-ca.y),p1={x:ca.x,y:ca.y+dir*ra.height/2},p2={x:cb.x,y:cb.y-dir*rb.height/2},k=(p2.y-p1.y)/2;
-  return `M${p1.x},${p1.y} C${p1.x},${p1.y+k} ${p2.x},${p2.y-k} ${p2.x},${p2.y}`;
+$('#t-hand').innerHTML=`${dur(STEPS.reduce((n,s)=>n+s.manual.min,0))}<small>of staff time across four roles</small>`;
+$('#t-you').innerHTML=`${dur(STEPS.reduce((n,s)=>n+s.agent.you,0))}<small>of approvals and sign-offs</small>`;
+
+$('#stages').innerHTML=STAGES.map(st=>`<section class="stage"><header><b>Stage ${st.n}</b><h3>${st.title}</h3></header><p>${st.sub}</p><ol class="flow">${
+  STEPS.map((s,k)=>s.stage!==st.n?'':`<li><button class="step ${s.actor}" data-k="${k}" aria-label="Step ${k+1}: ${s.title}"><span class="meta"><i class="ph ph-${s.decision?'git-fork':ACTOR[s.actor][1]}"></i>${s.decision?'Decision · ':''}${ACTOR[s.actor][0]}<span class="k">${String(k+1).padStart(2,'0')}</span></span><b>${s.title}</b>${
+    s.branches?`<span class="branches">${s.branches.map(b=>`<span class="br ${b.taken?'taken':''}"><i class="ph ph-${b.taken?'check-circle':'circle'}"></i>${b.label}${b.end?` <span class="end ${b.end[0]}">${b.end[1]}</span>`:''}${b.note?`<span style="flex-basis:100%;padding-left:19px;font-weight:400;color:var(--text-2)">${b.note}</span>`:''}</span>`).join('')}</span>`:''
+  }</button></li>`).join('')}</ol></section>`).join('');
+
+function detail(s,k){const st=STAGES[s.stage-1];return `<div class="detail fade"><div class="where">Stage ${st.n} · Step ${k+1} of ${STEPS.length}</div><h3>${s.title}</h3>${s.rule?`<div class="rule"><i class="ph ph-info"></i><p>${s.rule}</p></div>`:''}
+  <div class="side manual"><header><i class="ph ph-users-three"></i>By hand<span class="t">~${dur(s.manual.min)}</span></header><div class="who">${s.manual.who}</div><p>${s.manual.text}</p></div>
+  <div class="side agent"><header><i class="ph ph-${s.agent.who==='You'?'user':'robot'}"></i>With Stayledger<span class="t">${s.agent.you?`${s.agent.you}m of your time`:'no time from you'}</span></header><div class="who">${s.agent.who}</div><p>${s.agent.text}</p>${s.agent.human?`<div class="human"><i class="ph ph-seal-check"></i><span>${s.agent.human}</span></div>`:''}</div></div>`;}
+
+function show(n,scroll){
+  i=Math.max(0,Math.min(STEPS.length-1,n));const s=STEPS[i];
+  document.querySelectorAll('.step').forEach(el=>{const k=+el.dataset.k;el.classList.toggle('on',k===i);el.classList.toggle('past',k<i);el.setAttribute('aria-current',k===i?'step':'false');});
+  const html=detail(s,i);
+  document.querySelectorAll('.flow .panel').forEach(el=>el.remove());
+  if(narrow.matches){const box=document.createElement('div');box.className='panel';box.innerHTML=html;document.querySelector(`.step[data-k="${i}"]`).after(box);}
+  else $('#detail').innerHTML=html;
+  const v={req:0,sup:0,agr:0,rec:0};STEPS.slice(0,i+1).forEach(x=>Object.assign(v,x.led||{}));
+  for(const k in v)$('#l-'+k).textContent=money(v[k]);
+  $('#l-hand').textContent=dur(STEPS.slice(0,i+1).reduce((n,x)=>n+x.manual.min,0));
+  $('#l-you').textContent=dur(STEPS.slice(0,i+1).reduce((n,x)=>n+x.agent.you,0));
+  $('#count').textContent=`Step ${i+1} of ${STEPS.length}`;
+  $('#prev').disabled=i===0;$('#next').disabled=i===STEPS.length-1;
+  if(scroll)document.querySelector(`.step[data-k="${i}"]`).scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
-const LINKS=[['host','evidence'],['evidence','host'],['host','coordinator'],['coordinator','airbnb'],['airbnb','guest'],['airbnb','coordinator'],['bank','finance'],['airbnb','bank'],['finance','host'],['policy','host']];
-function drawWires(live=[]){
-  const s=stage.getBoundingClientRect();wires.setAttribute('viewBox',`0 0 ${s.width} ${s.height}`);
-  const key=(a,b)=>[a,b].sort().join('|'),liveKeys=new Set(live.map(([a,b])=>key(a,b))),seen=new Set();
-  wires.innerHTML=LINKS.filter(([a,b])=>!seen.has(key(a,b))&&seen.add(key(a,b))).map(([a,b])=>`<path class="${liveKeys.has(key(a,b))?'live':''}" d="${anchor(node(a),node(b))}"/>`).join('');
+function setPlaying(v){
+  clearInterval(timer);timer=null;
+  if(v){if(i===STEPS.length-1)show(0,true);timer=setInterval(()=>{if(i===STEPS.length-1)return setPlaying(false);show(i+1,true);},6500);}
+  $('#play').innerHTML=v?'<i class="ph ph-pause"></i>Pause':'<i class="ph ph-play"></i>Play walkthrough';
 }
-function ledger(){
-  const v={req:0,sup:0,agr:0,rec:0};STEPS.slice(0,i+1).forEach(s=>Object.assign(v,s.led||{}));
-  for(const k in v){const el=$('#l-'+k),txt=money(v[k]);if(el.textContent!==txt){el.textContent=txt;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');setTimeout(()=>el.classList.remove('bump'),900);}}
-}
-function fly(hops){
-  packets.forEach(p=>p.remove());packets=[];
-  if(reduce)return;
-  hops.forEach(([a,b,label],n)=>{
-    const p=document.createElement('div');p.className='packet';p.textContent=label;p.style.offsetPath=`path("${anchor(node(a),node(b))}")`;p.style.opacity=0;stage.appendChild(p);packets.push(p);
-    p.animate([{offsetDistance:'0%',opacity:0},{offsetDistance:'8%',opacity:1,offset:.1},{offsetDistance:'92%',opacity:1,offset:.85},{offsetDistance:'100%',opacity:0}],{duration:1500,delay:n*1300,easing:'cubic-bezier(.45,0,.25,1)',fill:'both'});
-  });
-}
-function show(n){
-  i=(n+STEPS.length)%STEPS.length;const s=STEPS[i];
-  grid.classList.add('dim');grid.querySelectorAll('.node').forEach(el=>{el.classList.toggle('on',s.on.includes(el.dataset.n));el.classList.toggle('thinking',!reduce&&s.think===el.dataset.n);});
-  $('#hostsub').textContent=s.host||'Property ops and claims manager';
-  $('#narr').innerHTML=`<div class="fade"><span class="who ${s.who==='agent'?'':s.who}"><i class="ph ph-${s.who==='agent'?'robot':s.who==='person'?'user-check':'buildings'}"></i>${s.whoLabel}</span><h2>${s.title}</h2><p>${s.body}</p>${s.gate?`<div class="gate"><i class="ph ph-seal-check"></i>${s.gate}</div>`:''}</div>`;
-  $('#count').textContent=`${i+1} / ${STEPS.length}`;
-  $('#track').querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('done',k<=i);b.setAttribute('aria-current',k===i?'step':'false');});
-  drawWires(s.hops.map(([a,b])=>[a,b]));ledger();fly(s.hops);schedule();
-}
-function schedule(){clearTimeout(timer);if(playing)timer=setTimeout(()=>show(i+1),3000+STEPS[i].hops.length*1300);}
-function setPlaying(v){playing=v;$('#play').innerHTML=v?'<i class="ph ph-pause"></i>Pause':'<i class="ph ph-play"></i>Play';schedule();}
-$('#play').onclick=()=>setPlaying(!playing);
+$('#play').onclick=()=>setPlaying(!timer);
 $('#next').onclick=()=>{setPlaying(false);show(i+1);};
 $('#prev').onclick=()=>{setPlaying(false);show(i-1);};
-$('#track').onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){setPlaying(false);show(+k);}};
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click();if(e.key===' '&&e.target===document.body){e.preventDefault();$('#play').click();}});
-new ResizeObserver(()=>drawWires(STEPS[i].hops.map(([a,b])=>[a,b]))).observe(stage);
-$('#track').innerHTML=STEPS.map((_,k)=>`<button data-k="${k}" aria-label="Go to step ${k+1}"></button>`).join('');
-setPlaying(playing);show(0);
+$('#stages').onclick=e=>{const b=e.target.closest('.step');if(b){setPlaying(false);show(+b.dataset.k);}};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click();});
+narrow.addEventListener('change',()=>show(i));
+show(0);
 </script>
 </body>
 </html>
