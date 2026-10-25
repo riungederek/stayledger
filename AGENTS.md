@@ -39,6 +39,7 @@ Run from the directory shown. Run the tests for every area you touched before yo
 | Backend demo | `cd backend && python -m stayledger.demo --db /tmp/demo.sqlite` |
 | Finance demo | `cd backend && python -m stayledger.finance_demo --db /tmp/finance.sqlite` (new DB each run) |
 | Backend API | `cd backend && python -m stayledger.server --db demo.sqlite` (needs `STAYLEDGER_TOKENS`, see backend/README.md) |
+| Pricing review demo (calls Claude; needs `ANTHROPIC_API_KEY`) | `cd backend && python -m stayledger.pricing_demo` → http://127.0.0.1:4183 |
 | Frontend dev server | `cd frontend && npm start` → http://localhost:4173 |
 | Frontend tests | `cd frontend && npm test` |
 | SpacetimeDB tests | `cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test` |
@@ -115,4 +116,5 @@ Changing any of these needs explicit team agreement, not an agent's judgment.
 ## Status (keep current)
 
 - Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan), model providers (Ollama default, Claude opt-in), finance agent MVP (stage 4, one payer per case: bank-line import, sandbox limits, escalations, lessons that narrow on contradiction, plain-language decision stories).
-- Not built: reasoning loops for the other agents, document/image ingestion, coordinator drafting commands, invoices/AP, outgoing payments, staged guest-then-Airbnb settlements, frontend↔backend wiring, live SpacetimeDB server.
+- Built (demo): pricing reviewer (`agents/pricing_reviewer.py` + `pricing.py` + `frontend/src/pricing.html`): a model reads uploaded photos/PDFs/text, code recomputes a cited fair amount. Not yet recorded on cases (needs a service command).
+- Not built: reasoning loops for the other agents, document ingestion into cases, coordinator drafting commands, invoices/AP, outgoing payments, staged guest-then-Airbnb settlements, frontend↔backend wiring, live SpacetimeDB server.

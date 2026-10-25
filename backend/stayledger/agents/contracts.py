@@ -40,4 +40,6 @@ AGENTS = {
     'claims_coordinator': AgentSpec('claims_coordinator', 'claims_coordinator', frozenset()),
     'finance_agent': AgentSpec('finance_agent', 'reconciliation_agent', frozenset({'record_receipt', 'escalate', 'propose_lesson'})),
     'policy_agent': AgentSpec('policy_agent', 'evidence_agent', frozenset({'propose_policy'})),
+    # Returns a cited pricing recommendation for human review; recording it on a case needs a service command first.
+    'pricing_reviewer': AgentSpec('pricing_reviewer', 'evidence_agent', frozenset()),
 }
