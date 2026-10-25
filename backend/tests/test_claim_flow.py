@@ -1,7 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from stayledger.claim_flow import ClaimFlow
+import copy
+from stayledger.claim_flow import ClaimFlow, demo_evidence
 from stayledger.domain import DomainError
 from stayledger.service import Service
 
@@ -91,6 +92,36 @@ class ClaimFlowTests(unittest.TestCase):
             self.flow.respond(case, 'guest', 'refused')
         with self.assertRaisesRegex(DomainError, 'already opened'):
             self.flow.open('R-unknown')
+
+
+class DemoEvidenceTests(unittest.TestCase):
+    def thin_review(self):  # what the photo model returns without a receipt: no amount, unclear cause for the sofa
+        r = copy.deepcopy(REVIEW)
+        r['items'][0].update(recommended_cents=None, verdict='insufficient_evidence')
+        r['items'][0]['damage']['cause_consistent_with_stay'] = 'unclear'
+        return r
+
+    def test_demo_photo_pair_stands_in_for_a_receipt_but_never_overrides_a_no(self):
+        docs = [{'id': 'DOC-1', 'name': 'sofa_stained.png'}, {'id': 'DOC-2', 'name': 'Sofa_Clean.PNG'}]
+        r = demo_evidence(docs, self.thin_review())
+        sofa, table = r['items']
+        self.assertEqual((sofa['recommended_cents'], sofa['verdict'], sofa['damage']['cause_consistent_with_stay']), (70000, 'reasonable', 'yes'))
+        self.assertIn('Demo rule', sofa['flags'][-1])
+        self.assertEqual((table['recommended_cents'], table['verdict']), (0, 'not_supported'))  # model said not from the stay
+        self.assertIn('DEMO', r['flags'][-1])
+
+    def test_other_uploads_are_untouched(self):
+        r = demo_evidence([{'id': 'DOC-1', 'name': 'sofa_stained.png'}, {'id': 'DOC-2', 'name': 'living.png'}], self.thin_review())
+        self.assertIsNone(r['items'][0]['recommended_cents'])
+
+    def test_latest_case_lets_participant_screens_follow_without_an_id(self):
+        with tempfile.TemporaryDirectory() as d:
+            flow = ClaimFlow(Service(Path(d) / 'latest.sqlite'))
+            self.assertEqual(flow.latest(), {'case_id': None})
+            first = flow.open(flow.remember_review(CLAIM, DOCS, REVIEW))
+            second = flow.open(flow.remember_review(CLAIM, DOCS, REVIEW))
+            self.assertEqual(flow.latest(), {'case_id': second})
+            self.assertNotEqual(first, second)
 
 
 class ModelFlowTests(unittest.TestCase):

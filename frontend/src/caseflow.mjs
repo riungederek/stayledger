@@ -19,7 +19,6 @@ export function act(a,b){const id=cf.id;
   if(a==='cf-rule')return step(()=>call(`/api/cases/${id}/rule`,{item_id:b.dataset.item,decision:b.dataset.decision}),'investigator');
   if(a==='cf-prepare')return step(()=>call(`/api/cases/${id}/prepare`,{}),'coordinator');
   if(a==='cf-send')return step(()=>call(`/api/cases/${id}/send`,{hashes:Object.fromEntries(cf.view.messages.filter(m=>m.status==='draft').map(m=>[m.id,m.content_hash]))}));}
-const tab=(as,label)=>`<a class="btnlink" href="party.html?case=${encodeURIComponent(cf.id)}&as=${as}" target="_blank" rel="noopener">${icon('arrow-square-out')}${label}</a>`;
 const STATE={draft:'Draft · needs your approval',held:'Approved · held unless the guest declines',delivered:'Delivered in-app',superseded:'Superseded'};
 export function section(reviewId){
   if(!cf.view)return reviewId?`<div class="savebar"><button class="primary" data-act="cf-open" data-review="${esc(reviewId)}" ${cf.busy?'disabled':''}>${icon('play')}${cf.busy?'Evidence investigator is checking the evidence…':'Open the case and start the agents'}</button>${cf.error?`<span class="err">${esc(cf.error)}</span>`:''}</div>`:'';
@@ -28,7 +27,6 @@ export function section(reviewId){
   if(!v.ready)v.items.filter(i=>i.finding==='needs_review').forEach(i=>actions.push(`<p class="small">${esc(i.name)} needs your call.</p><button data-act="cf-rule" data-item="${esc(i.id)}" data-decision="include" ${dis}>Include</button><button data-act="cf-rule" data-item="${esc(i.id)}" data-decision="exclude" ${dis}>Exclude</button>`));
   else if(!v.approved_cents)actions.push(`<button class="primary" data-act="cf-prepare" ${dis}>${icon('check')}Approve ${money(v.proposed_cents)} and draft the messages</button>`);
   else if(drafts.length)actions.push(`<button class="primary" data-act="cf-send" ${dis}>${icon('paper-plane-tilt')}Approve these exact texts and send to the guest</button>`);
-  if(sent)actions.push(tab('guest','Open guest screen'),tab('airbnb','Open Airbnb screen'));
   return `<section class="crew casecrew" aria-live="polite"><div class="crewhead"><div><b>Case ${esc(v.case_id)} · ${working?`${esc(working.label)} is working`:!live?'done':turn?`waiting on ${turn.key==='host'?'you':esc(turn.label.toLowerCase())}`:v.money_status==='agreed'?'waiting for the money to arrive':'waiting'}</b><p>Green steps have happened. A pulsing step is an agent running right now; an outlined step is someone’s turn to act.</p></div>${working?'<span class="livedot" aria-hidden="true"></span>':''}</div>
 <ol class="agents">${v.pipeline.map((s,i)=>`${i?`<li class="link ${s.state!=='idle'?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${s.key===cf.running||s.state==='working'?'on':s.state==='done'?'done':s.state==='turn'?'turn':''} k-${s.kind}"><span class="av">${AV[s.key]}</span><b>${esc(s.label)}</b><small>${s.state==='working'?esc(s.detail)+'…':s.key===cf.running?'Working on it now…':esc(s.detail)}</small></li>`).join('')}</ol>
 <ul class="handoffs">${v.notes.slice(-5).map(n=>`<li><b>${esc(n.who)}</b> · ${esc(n.text)}</li>`).join('')}</ul></section>

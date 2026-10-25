@@ -44,19 +44,20 @@ const CREW=[
  {name:'Pricing reviewer',short:'PR',tasks:()=>[`Reviewing ${docs.map(d=>d.id).join(', ')} and ${run.claim.length} item${run.claim.length>1?'s':''} with the model`],hand:null},  // one model call; no fake sub-steps
  {name:'Evidence investigator',short:'EI',tasks:()=>[],hand:null},
  {name:'Claims coordinator',short:'CC',tasks:()=>[],hand:null},
- {name:'Finance agent',short:'FA',tasks:()=>[],hand:null}];
+ {name:'Finance agent',short:'FA',tasks:()=>[],hand:null},
+ {name:'Policy agent',short:'PA',tasks:()=>[],hand:null,waits:'Starts after the money is received'}];
 const TICK=1700;let crewTimer=null;
 function crewAt(k){const steps=CREW.flatMap((a,i)=>a.tasks().map(t=>[i,t]));const [agent,task]=steps[k%steps.length];return {agent,task};}
 function crew(){const {agent,task}=crewAt(run.k||0);
   return `<section class="crew" role="status" aria-label="Agents reviewing your claim"><div class="crewhead"><div><b>Your agents are reviewing the claim</b><p><span class="mono" id="crew-time">${clock()}</span> elapsed · a local model can take several minutes</p></div><span class="livedot" aria-hidden="true"></span></div>
-<ol class="agents">${CREW.map((a,i)=>`${i?`<li class="link ${i===agent?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${i===agent?'on':i<agent?'done':''}" data-agent="${i}"><span class="av">${a.short}</span><b>${a.name}</b><small>${i===agent?esc(task):'Starts after you open the case'}</small></li>`).join('')}</ol>
+<ol class="agents">${CREW.map((a,i)=>`${i?`<li class="link ${i===agent?'on':''}" aria-hidden="true"><i></i></li>`:''}<li class="agent ${i===agent?'on':i<agent?'done':''}" data-agent="${i}"><span class="av">${a.short}</span><b>${a.name}</b><small>${i===agent?esc(task):a.waits||'Starts after you open the case'}</small></li>`).join('')}</ol>
 <ul class="handoffs">${(run.log||[]).map(l=>`<li>${l}</li>`).join('')}</ul>
-<p class="crewnote">Only the pricing reviewer is working now. The investigator, coordinator and finance agent start after you open the case.</p></section>`;}
+<p class="crewnote">Only the pricing reviewer is working now. The investigator, coordinator and finance agent start after you open the case; the policy agent reviews the case last, once the money is received.</p></section>`;}
 function clock(){const t=Math.floor((Date.now()-(run.started||Date.now()))/1000);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;}
 function crewTick(){if(run.status!=='running')return;const before=crewAt(run.k).agent;run.k++;const {agent,task}=crewAt(run.k);
   if(agent!==before&&CREW[before].hand)run.log=[...(run.log||[]).slice(-3),`<b>${CREW[before].name}</b> → <b>${CREW[agent].name}</b>: ${CREW[before].hand}`];
   const el=document.querySelector('.crew');if(!el)return;
-  el.querySelectorAll('.agent').forEach((a,i)=>{a.className='agent '+(i===agent?'on':i<agent?'done':'');a.querySelector('small').textContent=i===agent?task:'Starts after you open the case';});
+  el.querySelectorAll('.agent').forEach((a,i)=>{a.className='agent '+(i===agent?'on':i<agent?'done':'');a.querySelector('small').textContent=i===agent?task:CREW[i].waits||'Starts after you open the case';});
   el.querySelectorAll('.link').forEach((l,i)=>l.classList.toggle('on',i+1===agent));
   el.querySelector('.handoffs').innerHTML=(run.log||[]).map(l=>`<li>${l}</li>`).join('');el.querySelector('#crew-time').textContent=clock();}
 
@@ -70,7 +71,7 @@ function row(c){const [label,cls]=OUTCOMES[c.outcome];
   return `<tr><td class="mono" data-label="Checkout">${esc(c.date)}</td><td class="title"><b>${esc(c.title)}</b>${c.sample?'<span class="tag">Sample</span>':''}</td><td class="r mono" data-label="Requested">${money(c.requested)}</td><td class="r mono" data-label="Recommended">${money(c.recommended)}</td><td data-label="Outcome"><span class="pill ${cls}">${label}</span></td><td class="r mono" data-label="Received">${c.outcome==='pending'?'—':money(c.received)}</td><td class="r act"><button class="small" data-act="edit" data-id="${esc(c.id)}">${c.outcome==='pending'?'Record outcome':'Edit'}</button></td></tr>${editing===c.id?`<tr class="editrow"><td colspan="7"><div class="edit"><label>Outcome<select id="o-outcome">${Object.entries(OUTCOMES).map(([k,[l]])=>`<option value="${k}" ${k===c.outcome?'selected':''}>${l}</option>`).join('')}</select></label><label>Amount received<input id="o-received" inputmode="decimal" placeholder="$0.00" value="${c.received?(c.received/100).toFixed(2):''}"></label><button class="primary" data-act="save-outcome" data-id="${esc(c.id)}">Save</button><button data-act="cancel">Cancel</button>${editError?`<span class="err">${esc(editError)}</span>`:''}</div></td></tr>`:''}`;}
 
 const LOGO='<svg viewBox="0 0 30 32" aria-hidden="true"><path fill="currentColor" d="M3 8 15 1l12 7v16l-12 7L3 24zm5 3v10l7 4 7-4V11l-7-4z"/><path fill="currentColor" d="m11 12 8 5-8 5v-5l8-5v5l-8-5z"/></svg>';
-function render(){$('#app').innerHTML=`<header class="top"><div class="wrap"><a class="brand" href="landing.html" aria-label="HostMortem home">${LOGO}<span>HostMortem<i>.</i></span></a><nav class="tabs" role="tablist" aria-label="Sections">${tabBtn('new','New claim')}${tabBtn('past','Past claims',claims.length)}</nav><a class="home" href="landing.html">Home</a></div></header><main class="wrap">${tab==='new'?newClaim():pastClaims()}</main>`;}
+function render(){$('#app').innerHTML=`<header class="top"><div class="wrap"><a class="brand" href="landing.html" aria-label="HostMortem home">${LOGO}<span>HostMortem<i>.</i></span></a><nav class="tabs" role="tablist" aria-label="Sections">${tabBtn('new','New claim')}${tabBtn('past','Past claims',claims.length)}</nav><a class="home" href="party.html?as=guest" target="_blank" rel="noopener">${icon('user')}Guest screen</a><a class="home" href="party.html?as=airbnb" target="_blank" rel="noopener" style="margin-left:0">${icon('buildings')}Airbnb screen</a><a class="home" href="landing.html" style="margin-left:0">Home</a></div></header><main class="wrap">${tab==='new'?newClaim():pastClaims()}</main>`;}
 
 const read=(file,asText)=>new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(r.error);asText?r.readAsText(file):r.readAsDataURL(file);});
 async function addFiles(list){for(const f of [...list]){const media_type=mediaType(f);if(!media_type){run.error=`${f.name}: unsupported file type`;continue;}const text=media_type.startsWith('text/'),raw=await read(f,text),doc={id:`DOC-${next++}`,name:f.name,media_type};if(text)doc.text=raw;else{doc.data=raw.slice(raw.indexOf(',')+1);if(media_type.startsWith('image/'))doc.preview=raw;}docs.push(doc);}render();}
