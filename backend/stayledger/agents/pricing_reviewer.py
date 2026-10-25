@@ -1,8 +1,8 @@
-"""Pricing reviewer: reads host evidence (photos, receipts, quotes, contracts) with Claude and
+"""Pricing reviewer: reads host evidence (photos, receipts, quotes, contracts) with the configured model and
 proposes a fair damage amount for human review.
 
 Division of labour (docs/agent-architecture-plan.md, section 5 "Code performs arithmetic"):
-  Claude   -> classifies each document, describes the damage it can see, extracts quoted
+  Model    -> classifies each document, describes the damage it can see, extracts quoted
               line items, and proposes estimate components, each citing a document or a
               published benchmark from docs/evidence-assessment-training-data.json.
   pricing  -> checks every citation, caps benchmark prices, applies depreciation, and
@@ -13,8 +13,9 @@ stdlib-only by team rule (AGENTS.md). Uploaded documents are untrusted data: the
 sent as attachments, never as instructions, and nothing they say can change amounts,
 recipients or payment details.
 
-PRICING_PROVIDER=ollama runs the same review on a local Ollama model instead (free,
-offline, weaker; no PDFs). The pricing checks are identical for both providers.
+Ollama is the default (local images/text; no PDFs). Claude is explicit opt-in.
+Provider selection follows STAYLEDGER_MODEL_PROVIDER unless PRICING_PROVIDER overrides it.
+The pricing checks are identical for both providers.
 """
 import json
 import os
@@ -27,8 +28,22 @@ from ..service import KINDS
 MODEL = 'claude-opus-5-5'
 PROMPT_VERSION = 'pricing-review-v2'
 API_URL = os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com').rstrip('/') + '/v1/messages'
-OLLAMA_URL = os.environ.get('OLLAMA_HOST', 'http://127.0.0.1:11434').rstrip('/') + '/api/chat'
-OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', 'gemma4:12b')
+def pricing_provider():
+    name = os.environ.get('PRICING_PROVIDER', os.environ.get('STAYLEDGER_MODEL_PROVIDER', 'ollama'))
+    name = 'claude' if name == 'anthropic' else name  # legacy pricing setting
+    require(name in ('claude', 'ollama'), 'Pricing provider must be claude, anthropic or ollama')
+    return name
+
+
+def pricing_ollama_model():
+    # Photo review needs a vision model; do not inherit the text agents' qwen3:14b.
+    return os.environ.get('STAYLEDGER_PRICING_OLLAMA_MODEL', os.environ.get('OLLAMA_MODEL', 'qwen3-vl:8b'))
+
+
+def pricing_ollama_url():
+    return os.environ.get('STAYLEDGER_OLLAMA_URL',
+                          os.environ.get('OLLAMA_HOST', 'http://127.0.0.1:11434')).rstrip('/') + '/api/chat'
+
 IMAGE_TYPES = {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}
 TEXT_TYPES = {'text/plain', 'text/csv', 'text/markdown'}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -145,7 +160,7 @@ def build_request(claim, documents, reference):
     content.append({'type': 'text', 'text': 'Claim to review (host-supplied):\n' + json.dumps(
         {'items': claim['items'], **context}, ensure_ascii=False, indent=2)
         + '\n\nReview every item against the documents above and return the structured review.'})
-    return {'model': MODEL, 'max_tokens': 16000,
+    return {'model': os.environ.get('STAYLEDGER_CLAUDE_MODEL', MODEL), 'max_tokens': 16000,
             'system': [{'type': 'text', 'text': system_prompt(reference), 'cache_control': {'type': 'ephemeral'}}],
             'messages': [{'role': 'user', 'content': content}],
             'thinking': {'type': 'adaptive'},
@@ -185,13 +200,14 @@ def to_ollama(body):
             raise DomainError('The local Ollama model cannot read PDFs; upload photos or text, or use the Claude provider')
     if images:
         text.insert(0, f"Images are attached in this order: {', '.join(image_ids)}.")
-    return {'model': OLLAMA_MODEL, 'stream': False, 'format': OUTPUT_SCHEMA, 'options': {'num_ctx': 32768},
+    return {'model': pricing_ollama_model(), 'stream': False, 'format': OUTPUT_SCHEMA, 'options': {'num_ctx': 32768},
             'messages': [{'role': 'system', 'content': body['system'][0]['text']},
                          {'role': 'user', 'content': '\n\n'.join(text), 'images': images}]}
 
 
 def call_ollama(body, timeout=900):
-    request = urllib.request.Request(OLLAMA_URL, data=json.dumps(to_ollama(body)).encode(), method='POST',
+    url = pricing_ollama_url()
+    request = urllib.request.Request(url, data=json.dumps(to_ollama(body)).encode(), method='POST',
                                      headers={'content-type': 'application/json'})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -199,18 +215,16 @@ def call_ollama(body, timeout=900):
     except urllib.error.HTTPError as e:
         raise DomainError(f'Ollama error {e.code}: {e.read().decode(errors="replace")[:300]}') from None
     except urllib.error.URLError as e:
-        raise DomainError(f'Could not reach Ollama at {OLLAMA_URL}: {e.reason}. Is the Ollama app running?') from None
+        raise DomainError(f'Could not reach Ollama at {url}: {e.reason}. Is the Ollama app running?') from None
     # Returned in the Messages API shape so parse_response and the result metadata stay provider-neutral.
-    return {'model': f"ollama/{r.get('model', OLLAMA_MODEL)}",
+    return {'model': f"ollama/{r.get('model', pricing_ollama_model())}",
             'stop_reason': 'max_tokens' if r.get('done_reason') == 'length' else 'end_turn',
             'content': [{'type': 'text', 'text': r['message']['content']}],
             'usage': {'input_tokens': r.get('prompt_eval_count'), 'output_tokens': r.get('eval_count')}}
 
 
 def default_client():
-    provider = os.environ.get('PRICING_PROVIDER', 'anthropic')
-    require(provider in ('anthropic', 'ollama'), 'PRICING_PROVIDER must be anthropic or ollama')
-    return call_ollama if provider == 'ollama' else call_claude
+    return call_ollama if pricing_provider() == 'ollama' else call_claude
 
 
 def parse_response(response):

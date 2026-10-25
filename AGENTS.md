@@ -43,7 +43,7 @@ Run from the directory shown. Run the tests for every area you touched before yo
 | Agent demo (narrated) | `cd backend && python -m stayledger.agent_demo --db /tmp/agents.sqlite` (new DB each run; `--live` uses the model) |
 | Finance demo | `cd backend && python -m stayledger.finance_demo --db /tmp/finance.sqlite` (new DB each run) |
 | Backend API | `cd backend && python -m stayledger.server --db demo.sqlite` (needs `STAYLEDGER_TOKENS`, see backend/README.md) |
-| App: landing page at /, dashboard with the pricing agent at /index.html (local model) | `cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (omit both variables to use Claude with `ANTHROPIC_API_KEY`) |
+| App: landing page at /, dashboard with the pricing agent at /index.html (local model) | `cd backend && python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (Ollama by default; pull `qwen3-vl:8b` first) |
 | Frontend dev server (static; no agent) | `cd frontend && npm start` → http://localhost:4173 |
 | Frontend tests | `cd frontend && npm test` |
 | SpacetimeDB tests | `cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test` |
@@ -52,7 +52,7 @@ Run from the directory shown. Run the tests for every area you touched before yo
 
 **Team decision (Oct 24, 2026): use Ollama for everything**, both development and the demo. Every teammate installs it locally. The Claude provider stays in the code but is off; use it only if we must host the app (for example on Vercel for judges), because a hosted server can't reach a laptop's Ollama.
 
-Agents call a model only through `stayledger.agents.get_provider()`. Each provider has one method, `complete(system, prompt, schema) -> dict`, which returns a single JSON object that matches `schema`. Turn that dict into a `Proposal`; never act on raw model text.
+Text agents call a model only through `stayledger.agents.get_provider()`. Each provider has one method, `complete(system, prompt, schema) -> dict`, which returns a single JSON object that matches `schema`. Turn that dict into a `Proposal`; never act on raw model text.
 
 | Setting (env var) | Default | Notes |
 | --- | --- | --- |
@@ -61,12 +61,15 @@ Agents call a model only through `stayledger.agents.get_provider()`. Each provid
 | `STAYLEDGER_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama server |
 | `STAYLEDGER_CLAUDE_MODEL` | `claude-opus-5-5` | Used only when the provider is `claude` |
 
+Pricing uses its existing multimodal adapter for uploaded images and text. It follows `STAYLEDGER_MODEL_PROVIDER` (default `ollama`), `STAYLEDGER_OLLAMA_URL`, and `STAYLEDGER_CLAUDE_MODEL`. Set `STAYLEDGER_PRICING_OLLAMA_MODEL` to choose a vision model (default `qwen3-vl:8b`); it intentionally does not inherit the text-only model. Legacy `PRICING_PROVIDER` overrides the shared provider (`anthropic` is an alias for `claude`), and `OLLAMA_MODEL` / `OLLAMA_HOST` remain fallbacks. Ollama accepts images/text; PDFs require explicit Claude opt-in and its API key. Pricing results are recommendations, not yet persisted proposals through `AgentRun`.
+
 **Ollama (default, free, local, no key):**
 
 ```sh
 brew install ollama          # or the installer from ollama.com
 ollama serve                 # leave running (the macOS app starts it for you)
-ollama pull qwen3:14b        # ~9 GB; fits 16 GB+ RAM machines
+ollama pull qwen3:14b        # text agents
+ollama pull qwen3-vl:8b      # pricing photos; separate vision model
 ```
 
 **Claude (off by default; only for a hosted deployment):**
@@ -122,4 +125,5 @@ Changing any of these needs explicit team agreement, not an agent's judgment.
 - Built: backend commands, evidence gates, approvals, receipts, policy lifecycle, relay, SpacetimeDB module, agent contracts and runtime (stage 1 of the plan), model providers (Ollama default, Claude opt-in), finance agent MVP (stage 4, one payer per case: bank-line import, sandbox limits, escalations, lessons that narrow on contradiction, plain-language decision stories).
 - Built (demo): two-tab app (`frontend/src/app.mjs`). New claim: the pricing reviewer (`agents/pricing_reviewer.py` + `pricing.py`) reads uploaded photos/PDFs/text and code recomputes a cited fair amount. Past claims: issued claims and recorded outcomes, kept in browser storage for now (not yet recorded on cases; needs a service command).
 - Built (shallow, for the demo): evidence investigator (gates + citations + pre-existing flags) and claims coordinator (guest request, reply stance, platform claim). Messages are human-approved drafts delivered in-app only (`draft_message` → `approve_message` → `record_reply`).
-- Not built: deeper reasoning loops, policy agent loop, document/image ingestion, coordinator drafting commands, invoices/AP, outgoing payments, staged guest-then-Airbnb settlements, frontend↔backend wiring, live SpacetimeDB server.
+- Not built: deeper reasoning loops, policy agent loop, persisted document/image ingestion, invoices/AP, outgoing payments, staged guest-then-Airbnb settlements, dashboard-to-Service.command wiring, participant-specific Spacetime views and a reproducible deployed SpacetimeDB service. The local pricing endpoint is connected to the dashboard; browser-stored outcomes are not ledger receipts.
+- Validation: GitHub Actions runs backend, frontend and SpacetimeDB checks on pushes and pull requests. Tests use synthetic data and mocked models; no API keys are needed.

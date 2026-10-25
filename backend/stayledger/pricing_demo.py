@@ -1,18 +1,17 @@
 """Local app server: serves the landing page, the two-tab claims dashboard, and runs the pricing reviewer.
 
-    ANTHROPIC_API_KEY=... python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
-    PRICING_PROVIDER=ollama python -m stayledger.pricing_demo  (free local model; OLLAMA_MODEL to change it)
+    python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183 (local Ollama)
+    STAYLEDGER_MODEL_PROVIDER=claude ANTHROPIC_API_KEY=... python -m stayledger.pricing_demo
 
 Loopback only and unauthenticated: anyone on this machine can spend the API key, so run it
 only on a workstation. Uploads stay in memory and go only to the configured model (Claude API or local Ollama).
 """
 import argparse
 import json
-import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from .agents.pricing_reviewer import OLLAMA_MODEL, review
+from .agents.pricing_reviewer import pricing_ollama_model, pricing_provider, review
 from .domain import DomainError
 
 PAGES = Path(__file__).resolve().parents[2] / 'frontend' / 'src'
@@ -71,7 +70,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser();parser.add_argument('--port', type=int, default=4183)
     args = parser.parse_args()
     http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler())
-    target = f'local Ollama ({OLLAMA_MODEL})' if os.environ.get('PRICING_PROVIDER') == 'ollama' else 'the Claude API'
+    target = f'local Ollama ({pricing_ollama_model()})' if pricing_provider() == 'ollama' else 'the Claude API'
     print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; uploads go to {target})', flush=True)
     try:http.serve_forever()
     except KeyboardInterrupt:pass
