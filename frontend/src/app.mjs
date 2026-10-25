@@ -1,6 +1,6 @@
 import {money,esc,parseDollars,mediaType,renderResult} from './pricing.mjs';
 // Two tabs: review a new claim with the pricing agent, and look back at issued claims and their outcomes.
-const $=s=>document.querySelector(s),KEY='stayledger-claims-v1',HANDOFF='hostmortem-dropped';
+const $=s=>document.querySelector(s),KEY='stayledger-claims-v1';
 const OFFLINE='The review agent isn’t running. In a terminal run: cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo, then open http://127.0.0.1:4183';
 const OUTCOMES={pending:['Awaiting outcome','gray'],paid_guest:['Paid by guest','green'],paid_airbnb:['Paid through Airbnb','green'],partial:['Partly paid','amber'],denied:['Denied','red']};
 // Synthetic examples from docs/evidence-assessment-training-data.json (requested and supported amounts); outcomes are illustrative.
@@ -85,7 +85,6 @@ document.addEventListener('change',e=>{if(e.target.id==='files'){addFiles(e.targ
 document.addEventListener('dragover',e=>{const z=e.target.closest?.('.drop');if(z){e.preventDefault();z.classList.add('over');}});
 document.addEventListener('dragleave',e=>{e.target.closest?.('.drop')?.classList.remove('over');});
 document.addEventListener('drop',e=>{const z=e.target.closest?.('.drop');if(z){e.preventDefault();addFiles(e.dataTransfer.files);}});
-// Files dropped on the landing page are handed over in sessionStorage (see landing.html).
-function adopt(){let list=[];try{list=JSON.parse(sessionStorage.getItem(HANDOFF))||[];sessionStorage.removeItem(HANDOFF);}catch{}
-  for(const f of list){const media_type=mediaType({name:f.name,type:f.type});if(!/^image\/|^application\/pdf$/.test(media_type)||typeof f.data!=='string')continue;const doc={id:`DOC-${next++}`,name:f.name,media_type,data:f.data.slice(f.data.indexOf(',')+1)};if(media_type.startsWith('image/'))doc.preview=f.data;docs.push(doc);}}
-adopt();render();
+// Evidence attached on the landing page arrives through IndexedDB (see landing.html) and is read once.
+function takeHandoff(){return new Promise(ok=>{try{const r=indexedDB.open('hostmortem',1);r.onupgradeneeded=()=>r.result.createObjectStore('handoff');r.onerror=()=>ok([]);r.onsuccess=()=>{const s=r.result.transaction('handoff','readwrite').objectStore('handoff'),g=s.get('files');s.delete('files');g.onsuccess=()=>ok(Array.isArray(g.result)?g.result:[]);g.onerror=()=>ok([]);};}catch{ok([]);}});}
+render();takeHandoff().then(list=>list.length&&addFiles(list));

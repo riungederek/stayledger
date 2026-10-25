@@ -4,18 +4,23 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync(new URL('../build/HostMortem.html',import.meta.url),'utf8');
 const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 assert.doesNotMatch(code,/^import /m,'Standalone bundle must not import local modules');
-const app={innerHTML:''},fields={},handlers={},stored={'hostmortem-dropped':JSON.stringify([{name:'sofa.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,aGk='},{name:'notes.exe',type:'application/x-msdownload',data:'data:,x'}])};
-const context=vm.createContext({Intl,console,Date,setTimeout:()=>0,
+const app={innerHTML:''},fields={},handlers={},stored={};
+// Minimal IndexedDB holding what landing.html hands over, and a FileReader that returns data URLs.
+const idb={files:[{name:'sofa.jpg',type:'image/jpeg'}]},later=fn=>Promise.resolve().then(fn);
+const req=fn=>{const r={};later(()=>{r.result=fn();r.onsuccess?.();});return r;};
+const indexedDB={open:()=>req(()=>({transaction:()=>({objectStore:()=>({get:k=>req(()=>idb[k]),delete:k=>{later(()=>delete idb[k]);}})})}))};
+class FileReader{readAsDataURL(f){later(()=>{this.result='data:'+f.type+';base64,aGk=';this.onload();});}readAsText(f){later(()=>{this.result='';this.onload();});}}
+const context=vm.createContext({Intl,console,Date,Promise,setTimeout:()=>0,
   localStorage:{getItem:k=>stored[k]??null,setItem:(k,v)=>{stored[k]=v;}},
-  sessionStorage:{getItem:k=>stored[k]??null,removeItem:k=>{delete stored[k];}},
+  indexedDB,FileReader,
   document:{querySelector:s=>s==='#app'?app:fields[s],getElementById:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}}});
 vm.runInContext(code,context);
 const el=dataset=>({dataset,closest:sel=>{const k=sel.match(/\[data-([a-z]+)\]/)?.[1];return k&&dataset[k]!==undefined?{dataset,disabled:false}:null;}});
 const click=dataset=>handlers.click({target:el(dataset)});
 
-// Photos dropped on the landing page arrive as evidence; other file types are ignored.
-assert.match(app.innerHTML,/DOC-1/);assert.match(app.innerHTML,/sofa\.jpg/);assert.doesNotMatch(app.innerHTML,/notes\.exe/);
-assert.equal(stored['hostmortem-dropped'],undefined,'handoff is consumed once');
+// Evidence attached on the landing page arrives on the New claim tab, once.
+await new Promise(r=>setTimeout(r,0));
+assert.match(app.innerHTML,/DOC-1/);assert.match(app.innerHTML,/sofa\.jpg/);assert.equal(idb.files,undefined,'handoff is consumed once');
 click({remove:'DOC-1'});
 
 // New claim tab: upload area and validation before any agent call.

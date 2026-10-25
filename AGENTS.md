@@ -23,7 +23,7 @@ backend/stayledger/        Python package, stdlib only (source of truth)
   agents/providers.py      model providers: Ollama (default) or Claude, structured JSON out
   agents/finance_agent.py  finance agent: books bank lines code would match, escalates the rest, proposes lessons
 backend/tests/             unittest suites
-frontend/src/              landing.html (upload opens the dashboard); dashboard (app.mjs = UI, pricing.mjs = agent result rendering; engine.mjs = earlier demo rules, unused by the UI)
+frontend/src/              landing.html (attach evidence, then continue to the dashboard); dashboard (app.mjs = UI, pricing.mjs = agent result rendering; engine.mjs = earlier demo rules, unused by the UI)
 frontend/test/             node:test suites
 spacetimedb/               TypeScript SpacetimeDB module + vitest
 docs/                      plan, research, walkthrough, sample data

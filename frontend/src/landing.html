@@ -109,6 +109,28 @@ h1 .hl{color:var(--acid);display:inline-block}
 /* global drop overlay */
 .dropover{position:fixed;inset:14px;z-index:50;border:3px dashed var(--acid);border-radius:24px;background:#0e1611d9;color:var(--paper);display:grid;place-items:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(6px)}
 .dropover.on{opacity:1}.dropover b{display:block;font:800 clamp(30px,5vw,56px) var(--display);letter-spacing:-2px;color:var(--acid)}
+/* upload dialog: attach evidence here, then continue to the dashboard */
+body:has(dialog[open]){overflow:hidden}
+dialog{border:0;padding:0;border-radius:20px;width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--white);color:var(--ink);box-shadow:0 30px 80px #0e161166}
+dialog[open]{animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}dialog::backdrop{background:#0e1611a6;backdrop-filter:blur(6px)}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.up{display:flex;flex-direction:column}.uphead{display:flex;justify-content:space-between;align-items:start;padding:26px 28px 6px}
+.uphead h2{font:800 26px var(--display);letter-spacing:-1px;margin:6px 0 0}.uphead p{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.x{border:1px solid var(--line);background:transparent;border-radius:50%;width:36px;height:36px;font-size:20px;line-height:1;flex-shrink:0}.x:hover{background:#eef1e5}
+.uppane{padding:16px 28px 6px;overflow:auto}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:1.5px dashed #b5c0a8;border-radius:14px;padding:34px 20px;background:#f7f8f1;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.drop:hover,.drop.over{background:#eef4dd;border-color:var(--forest)}.drop.over{transform:scale(1.01)}.drop.has{padding:18px 20px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}.drop:focus-within{outline:3px solid #6a8345;outline-offset:3px}
+.drop svg{width:44px;height:44px;fill:none;stroke:var(--forest);stroke-width:1.5;margin-bottom:6px}.drop.has svg{display:none}
+.drop b{font:700 16px var(--display)}.drop span{font-size:12px;color:var(--muted)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:14px}.thumbs:empty{display:none}
+.thumbs figure{margin:0;position:relative;animation:pop .3s}.thumbs img,.thumbs .pdf{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+.thumbs .pdf{display:grid;place-items:center;background:#eef1e5;font:700 11px var(--mono);color:var(--forest)}
+.thumbs figcaption{font:9px var(--mono);color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumbs button{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;border:0;background:#19271ecc;color:#fff;font-size:14px;line-height:1}
+.uperr{color:#a3402f;font-size:12px;font-weight:600;margin:8px 28px 0}.uperr:empty{display:none}
+.upfoot{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:18px 28px 24px;margin-top:10px;border-top:1px solid var(--line)}
+.upfoot .btn{padding:11px 18px;font-size:13px}.upfoot .btn:disabled{opacity:.5;cursor:wait}
 [hidden]{display:none!important}
 /* agent flow */
 .flow{--agent:#a597ff;--you:#5fd394;--out:#b8c0b3;background:var(--night);color:var(--paper);padding:130px 0 120px;position:relative}
@@ -182,7 +204,7 @@ h1 .hl{color:var(--acid);display:inline-block}
 @media(max-width:600px){.flow{padding:90px 0 80px}.fstage{border-radius:18px}.l-msg,.l-reply,.l-bank,.l-lesson{top:52px;left:12px;right:12px}.card2{padding:14px}.msg p,.lesson p{font-size:12.5px}.bubble{font-size:12.5px;padding:10px 13px;margin-bottom:10px}.summary b{font-size:17px}.bankline{font-size:12px;padding:12px}.sandbox{padding:12px}.ctag{top:50px}.gate{font-size:9px}.closed{font-size:20px;margin-top:14px;border-width:2px;padding:6px 14px}.summary{margin-top:10px}.summary div{padding:9px}.lesson{padding:12px}.l-upload{bottom:62px;left:12px;right:12px}.l-chips{bottom:58px}}
 @media(max-width:1180px){.claim{left:16px;bottom:16px;width:270px}}
 @media(max-width:900px){.wrap{padding:0 24px}.navlinks a:not(.btn){display:none}.claim{position:relative;left:auto;bottom:auto;width:auto;margin-top:16px}.stage{margin-top:48px}.cards{grid-template-columns:1fr;max-width:480px;margin:auto}.stephead{display:block}.stephead p{margin-top:16px}}
-@media(max-width:600px){.navlinks .btn{padding:9px 13px;font-size:12px}.brand{font-size:20px}.brand svg{width:22px;height:24px}.hero{padding-bottom:70px}.herotext{padding-top:36px}h1{letter-spacing:-.05em}.compare{border-radius:14px}.pin{width:24px;height:24px;margin:-12px 0 0 -12px;font-size:11px}.handle span{width:40px;height:40px}.tag{top:10px;font-size:8px;padding:5px 8px}.tag.l{left:10px}.tag.r{right:10px}.steps{padding:80px 0}.cta{padding:60px 22px;border-radius:20px;margin-bottom:60px}.hint{margin-top:40px}}
+@media(max-width:600px){.navlinks .btn{padding:9px 13px;font-size:12px}.brand{font-size:20px}.brand svg{width:22px;height:24px}.hero{padding-bottom:70px}.herotext{padding-top:36px}h1{letter-spacing:-.05em}.compare{border-radius:14px}.pin{width:24px;height:24px;margin:-12px 0 0 -12px;font-size:11px}.handle span{width:40px;height:40px}.tag{top:10px;font-size:8px;padding:5px 8px}.tag.l{left:10px}.tag.r{right:10px}.steps{padding:80px 0}.cta{padding:60px 22px;border-radius:20px;margin-bottom:60px}.hint{margin-top:40px}.upfoot{flex-direction:column;align-items:stretch}.uphead,.uppane{padding-left:20px;padding-right:20px}.uperr{margin:8px 20px 0}.upfoot{padding:16px 20px 20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.js .fade{opacity:1;transform:none}}
 </style></head>
 <body>
@@ -236,7 +258,10 @@ h1 .hl{color:var(--acid);display:inline-block}
 <section class="cta fade" id="cta"><span class="small" style="margin:0 0 6px">Ready when you are</span><h2>Got damage?<br>Start your claim.</h2><p>It takes about a minute. You can also drop photos anywhere on this page.</p><button class="btn acid big magnet" data-upload><svg class="upicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Upload your damage</button><span class="small">Prototype · simulated cases · not affiliated with Airbnb</span></section>
 </div>
 <div class="wrap"><footer class="footer"><a class="brand" href="#">HostMortem<i>.</i></a><nav aria-label="Footer"><a href="#how">How it works</a><a href="index.html">Dashboard</a><a href="https://github.com/riungederek/stayledger">GitHub ↗</a></nav><span>© 2026 HostMortem</span></footer></div>
-<div class="dropover" id="dropover" aria-hidden="true"><div><b>Drop to start your claim</b>They open in your claim dashboard.</div></div>
+<div class="dropover" id="dropover" aria-hidden="true"><div><b>Drop to start your claim</b>Your files stay in this browser.</div></div>
+<dialog id="upload" aria-labelledby="up-title"><form class="up" method="dialog" novalidate><header class="uphead"><div><span class="small">Step 1 · Evidence</span><h2 id="up-title">Upload your damage</h2><p>Add photos from check-in and checkout, plus any quotes or receipts as PDFs.</p></div><button type="button" class="x" id="up-close" aria-label="Close">×</button></header>
+<section class="uppane"><label class="drop" id="drop"><input type="file" id="up-files" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" multiple><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="4"/><circle cx="17" cy="20" r="3.5"/><path d="m6 33 11-9 8 7 6-5 11 9"/></svg><b>Drop photos of the damage here</b><span>or <u>browse your files</u> · JPG, PNG, WebP, PDF · up to 12</span></label><div class="thumbs" id="thumbs"></div></section>
+<p class="uperr" id="up-err" role="alert"></p><footer class="upfoot"><span class="small">Files stay in this browser until you run a review.</span><button type="submit" class="btn dark" id="up-next">Continue to your claim <span aria-hidden="true">→</span></button></footer></form></dialog>
 <script>
 document.documentElement.classList.add('js');
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -298,16 +323,24 @@ const flowObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)fl
 fl.querySelectorAll('[data-branch]').forEach(b=>b.onclick=()=>{fl.dataset.path=b.dataset.branch;fl.querySelectorAll('[data-branch]').forEach(x=>x.setAttribute('aria-checked',String(x===b)));flowStep(fcur<0?0:fcur,true);});
 flowStep(0);
 
-// ---- upload goes to the dashboard (index.html) ----
-document.querySelectorAll('[data-upload]').forEach(b=>b.addEventListener('click',()=>location.href='index.html'));
+// ---- upload dialog: attach evidence, then hand it to the dashboard (index.html) ----
+// Files go through IndexedDB, which holds File objects of any size (sessionStorage caps out around 5 MB).
+const dlg=document.querySelector('#upload'),$=s=>dlg.querySelector(s),files=[],OK=/^image\/(jpeg|png|webp|gif)$|^application\/pdf$/;
+function renderThumbs(){$('#thumbs').replaceChildren(...files.map((f,i)=>{const fig=el('figure'),rm=el('button','','×');let pic;if(f.type==='application/pdf')pic=el('div','pdf','PDF');else{pic=el('img');pic.src=f.url;pic.alt='';}rm.type='button';rm.setAttribute('aria-label','Remove '+f.file.name);rm.onclick=()=>{URL.revokeObjectURL(f.url);files.splice(i,1);renderThumbs();};fig.append(pic,rm,el('figcaption','',f.file.name));return fig;}));$('#drop').classList.toggle('has',files.length>0);}
+function addFiles(list){let skipped=0;for(const f of list){if(!OK.test(f.type)||files.length>=12){skipped++;continue;}files.push({file:f,type:f.type,url:URL.createObjectURL(f)});}renderThumbs();$('#up-err').textContent=skipped?skipped+' file'+(skipped>1?'s were':' was')+' skipped. Use JPG, PNG, WebP, GIF or PDF, up to 12 files.':'';}
+function handoff(list){return new Promise((ok,fail)=>{const r=indexedDB.open('hostmortem',1);r.onupgradeneeded=()=>r.result.createObjectStore('handoff');r.onerror=()=>fail(r.error);r.onsuccess=()=>{const tx=r.result.transaction('handoff','readwrite');tx.objectStore('handoff').put(list,'files');tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);};});}
+async function proceed(){if(!files.length)return $('#up-err').textContent='Add at least one photo of the damage.';$('#up-next').disabled=true;try{await handoff(files.map(f=>f.file));location.href='index.html';}catch{$('#up-next').disabled=false;$('#up-err').textContent='Your browser blocked local storage, so the files can’t be carried over. Continue and add them on the next page.';$('#up-next').onclick=()=>location.href='index.html';}}
+function openUpload(){$('#up-err').textContent='';if(!dlg.open)dlg.showModal();}
+$('form').onsubmit=e=>{e.preventDefault();proceed();};$('#up-close').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+$('#up-files').onchange=e=>{addFiles(e.target.files);e.target.value='';};
+const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over');}));['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over')));drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();addFiles(e.dataTransfer.files);});
+document.querySelectorAll('[data-upload]').forEach(b=>b.addEventListener('click',openUpload));
 
-// ---- drop photos anywhere on the page ----
-// Dropped photos and PDFs are handed to the dashboard through sessionStorage; if they don't fit, the dashboard opens empty.
+// ---- drop files anywhere on the page: open the dialog with them attached ----
 const over=document.querySelector('#dropover'),hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');let depth=0;
-const asData=f=>new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,type:f.type,data:r.result});r.onerror=()=>fail(r.error);r.readAsDataURL(f);});
-async function handoff(files){const keep=[...files].filter(f=>f.type.startsWith('image/')||f.type==='application/pdf').slice(0,12);try{sessionStorage.setItem('hostmortem-dropped',JSON.stringify(await Promise.all(keep.map(asData))));}catch{}location.href='index.html';}
-addEventListener('dragenter',e=>{if(!hasFiles(e))return;depth++;over.classList.add('on');});
-addEventListener('dragleave',e=>{if(!hasFiles(e))return;if(--depth<=0){depth=0;over.classList.remove('on');}});
+addEventListener('dragenter',e=>{if(!hasFiles(e)||dlg.open)return;depth++;over.classList.add('on');});
+addEventListener('dragleave',e=>{if(!hasFiles(e)||dlg.open)return;if(--depth<=0){depth=0;over.classList.remove('on');}});
 addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault();});
-addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();depth=0;handoff(e.dataTransfer.files);});
+addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();depth=0;over.classList.remove('on');openUpload();addFiles(e.dataTransfer.files);});
 </script></body></html>
