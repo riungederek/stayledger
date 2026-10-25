@@ -1,10 +1,17 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 from stayledger.agents import AGENTS, AgentRun, Citation, Proposal
 from stayledger.domain import DomainError
-from stayledger.fixtures import seed_case
-from stayledger.service import ROLES, Service
+from stayledger.fixtures import seed_case, settle
+from stayledger.service import AGENT_ROLES, HUMAN_ONLY, ROLES, Service
+
+# Literal on purpose: adding a human-only command means adding it here and to HUMAN_ONLY.
+HUMAN_ONLY_COMMANDS = {'approve_request', 'record_settlement', 'activate_policy', 'rollback_policy', 'evaluate_policy',
+                       'import_bank_line', 'resolve_escalation', 'accept_lesson', 'propose_sandbox', 'activate_sandbox'}
+SB1 = {'auto_match_ceiling_cents': 50000, 'max_fee_bps': 500,
+       'agent_payers': ['guest', 'platform'], 'always_escalate': ['insurer', 'outgoing']}
 
 
 class AgentContractTests(unittest.TestCase):
@@ -24,7 +31,51 @@ class AgentContractTests(unittest.TestCase):
         for spec in AGENTS.values():
             self.assertIn(spec.role, ROLES)
             self.assertLessEqual(spec.commands, ROLES[spec.role])
-            self.assertNotIn('approve_request', spec.commands)
+
+    def test_agents_never_hold_human_only_commands(self):
+        self.assertEqual(len(HUMAN_ONLY_COMMANDS), 10)
+        self.assertLessEqual(HUMAN_ONLY_COMMANDS, HUMAN_ONLY)
+        for spec in AGENTS.values():
+            self.assertIn(spec.role, AGENT_ROLES, spec.name)
+            self.assertFalse(spec.commands & HUMAN_ONLY, spec.name)
+        for role in AGENT_ROLES:
+            self.assertFalse(ROLES[role] & HUMAN_ONLY, role)
+
+    def test_service_refuses_human_only_even_if_roles_misconfigured(self):
+        revision = self.service.get('CL-1042')['case']['revision']
+        with mock.patch.dict(ROLES, {r: ROLES[r] | HUMAN_ONLY for r in AGENT_ROLES}):
+            for role in sorted(AGENT_ROLES):
+                for command in sorted(HUMAN_ONLY):
+                    with self.assertRaisesRegex(DomainError, 'Agents never run human-only commands', msg=(role, command)):
+                        self.service.command('agent', role, command, 'CL-1042', {'id': 'L-1'}, f'{role}:{command}', revision)
+        self.assertEqual(ROLES['reconciliation_agent'], {'record_receipt', 'escalate', 'propose_lesson'})
+        self.assertEqual(AGENTS['finance_agent'].commands, ROLES['reconciliation_agent'])
+        self.assertEqual(self.service.get('CL-1042')['case']['revision'], revision)
+
+    def test_citations_checked_against_their_own_table(self):
+        settle(self.service, 'CASE-A', {'guest': 20000}, {'guest': 'Synth Guest A'})
+        self.service.command('sam', 'finance_reviewer', 'propose_sandbox', '', {'id': 'SB-1', 'sandbox': SB1}, 'sb')
+        self.service.command('dana', 'finance_reviewer', 'activate_sandbox', '', {'id': 'SB-1'}, 'sb-on')
+        self.service.command('bank-feed', 'bank_feed', 'import_bank_line', '', {
+            'bank_id': 'BL-A1', 'posted_on': '2026-10-27', 'amount_cents': 20000, 'currency': 'USD',
+            'counterparty': 'SYNTH GUEST A', 'memo': 'GUEST PAYMENT HMA2Q9'}, 'line')
+        run = self.run_for('finance_agent', run_id='pass:BL-A1')
+        d = run.read('decide', 'BL-A1')
+        case = run.read_case('CASE-A')['case']
+        run.submit(Proposal('CASE-A', case['revision'], 'record_receipt', {**d['action']['payload'], 'run_id': run.run_id, 'model': 'parser'},
+                            'Exact guest payment', (Citation('BL-A1', kind='bank_line'), Citation('DECISION-A'))))
+        self.assertEqual([(s['tool'], s['status']) for s in run.trace], [('read', 'ok'), ('read_case', 'ok'), ('submit', 'accepted')])
+        revision = self.service.get('CL-1042')['case']['revision']
+        good = (Citation('MAINT-088'), Citation('BL-A1', kind='bank_line'), Citation('D-1', kind='decision'))
+        for bad in (Citation('BL-A1'), Citation('MAINT-088', kind='bank_line'), Citation('D-2', kind='decision'),
+                    Citation('BL-A1', kind='decision'), Citation('IV-1', kind='invoice'), Citation('L-1', kind='lesson'),
+                    Citation('MAINT-088', kind='photo')):
+            with self.assertRaisesRegex(DomainError, r'Citations not in case evidence or finance records: \[.+\]', msg=bad):
+                self.run_for('evidence_investigator').submit(self.verify_proposal(revision, good + (bad,)))
+        self.assertEqual(self.service.get('CL-1042')['case']['revision'], revision)
+        self.run_for('evidence_investigator').submit(self.verify_proposal(revision, good))
+        self.assertEqual(self.service.read('citable', 'CASE-A', [('evidence', 'DECISION-A')]), [])  # evidence: same case only
+        self.assertEqual(self.service.read('citable', 'CL-1042', [('evidence', 'DECISION-A')]), ['DECISION-A'])
 
     def test_bounded_run_reads_and_submits_cited_proposal(self):
         run = self.run_for('evidence_investigator')

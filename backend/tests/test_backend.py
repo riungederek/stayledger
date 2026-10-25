@@ -25,7 +25,7 @@ class BackendTests(unittest.TestCase):
 
     def call(self,cmd,p=None,actor=None,role=None,key=None,revision=None):
         roles={'verify':('agent','evidence_agent'),'add_evidence':('agent','evidence_agent'),
-               'record_receipt':('bank','reconciliation_agent'),'record_settlement':('finance','finance_reviewer')}
+               'record_receipt':('finance','finance_reviewer'),'record_settlement':('finance','finance_reviewer')}
         a,r=roles.get(cmd,('maya','claims_manager'));self.key+=1
         rev=self.s.get('CL-1042')['case']['revision'] if revision is None else revision
         return self.s.command(actor or a,role or r,cmd,'CL-1042',p or {},key or f'test-{self.key}',rev)
@@ -37,6 +37,11 @@ class BackendTests(unittest.TestCase):
 
     def receipt(self,bank='BANK-1',payer='guest',amount=20000):
         return {'bank_id':bank,'payer':payer,'amount_cents':amount,'currency':'USD'}
+
+    def line(self,bank_id,cents):  # no cash without an imported bank line; the feed imports, a reviewer matches
+        self.key+=1
+        return self.s.command('bank-feed','bank_feed','import_bank_line','',{'bank_id':bank_id,'posted_on':'2026-10-27','amount_cents':cents,
+                              'currency':'USD','counterparty':'SYNTH PAYER','memo':''},f'line-{self.key}')
 
     def test_preexisting_item_excluded_with_citation(self):
         r=self.call('verify');v=r['case']['verification']
@@ -101,20 +106,21 @@ class BackendTests(unittest.TestCase):
         r=self.settled();self.assertEqual(r['finances']['received_cents'],0);self.assertEqual(r['finances']['outstanding_cents'],70000)
 
     def test_partial_receipts_and_balanced_journal(self):
-        self.settled();self.call('record_receipt',self.receipt(amount=5000))
+        self.settled();self.line('BANK-1',5000);self.line('BANK-2',15000);self.line('BANK-3',50000)
+        self.call('record_receipt',self.receipt(amount=5000))
         self.call('record_receipt',self.receipt(bank='BANK-2',amount=15000))
         r=self.call('record_receipt',self.receipt(bank='BANK-3',payer='platform',amount=50000))
         self.assertEqual(r['finances']['outstanding_cents'],0);self.assertEqual(r['case']['status'],'reconciled')
         self.assertEqual(self.s.integrity()['receipt_journals'],'balanced')
 
     def test_duplicate_bank_id_cannot_post_twice(self):
-        self.settled();self.call('record_receipt',self.receipt(amount=5000))
+        self.settled();self.line('BANK-1',5000);self.call('record_receipt',self.receipt(amount=5000))
         with self.assertRaises(DomainError):self.call('record_receipt',self.receipt(amount=5000))
         self.assertEqual(self.s.get('CL-1042')['finances']['received_cents'],5000)
 
     def test_overpayment_and_wrong_currency_rejected(self):
-        self.settled()
-        for p in [self.receipt(amount=20001),{**self.receipt(),'currency':'EUR'},self.receipt(amount=-1),self.receipt(amount=2.5),self.receipt(amount=True)]:
+        self.settled();self.line('BANK-1',20000);self.line('BANK-OVER',20001);self.line('BANK-OUT',-1)
+        for p in [self.receipt(bank='BANK-OVER',amount=20001),{**self.receipt(),'currency':'EUR'},self.receipt(bank='BANK-OUT',amount=-1),self.receipt(amount=2.5),self.receipt(amount=True)]:
             with self.assertRaises(DomainError):self.call('record_receipt',p)
         self.assertEqual(self.s.get('CL-1042')['finances']['received_cents'],0)
 
@@ -127,13 +133,13 @@ class BackendTests(unittest.TestCase):
         with self.assertRaises(DomainError):self.call('record_settlement',{'source_id':'OUTCOME-01','allocations':{'insurer':50000}})
 
     def test_post_settlement_evidence_preserves_cash_and_blocks_more(self):
-        self.settled();self.call('record_receipt',self.receipt())
+        self.settled();self.line('BANK-1',20000);self.line('BANK-2',50000);self.call('record_receipt',self.receipt())
         r=self.call('add_evidence',evidence('LATE','expert_report','sofa','preexisting'))
         self.assertTrue(r['case']['needs_reassessment']);self.assertEqual(r['finances']['received_cents'],20000)
         with self.assertRaises(DomainError):self.call('record_receipt',self.receipt(bank='BANK-2',payer='platform',amount=50000))
 
     def test_restart_and_replay(self):
-        self.settled();self.call('record_receipt',self.receipt())
+        self.settled();self.line('BANK-1',20000);self.call('record_receipt',self.receipt())
         restarted=Service(self.path)
         self.assertEqual(restarted.get('CL-1042'),self.s.get('CL-1042'))
         self.assertEqual(restarted.integrity()['projections'],'replay matches')
@@ -149,9 +155,9 @@ class BackendTests(unittest.TestCase):
         with self.assertRaises(DomainError):self.s.integrity()
 
     def test_concurrent_receipts_at_same_revision(self):
-        self.settled();rev=self.s.get('CL-1042')['case']['revision']
+        self.settled();self.line('BANK-1',20000);rev=self.s.get('CL-1042')['case']['revision']
         def submit(n):
-            try:self.s.command('bank','reconciliation_agent','record_receipt','CL-1042',self.receipt(),f'concurrent-{n}',rev);return True
+            try:self.s.command('finance','finance_reviewer','record_receipt','CL-1042',self.receipt(),f'concurrent-{n}',rev);return True
             except DomainError:return False
         with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(submit,[1,2]))
         self.assertEqual(sum(results),1);self.assertEqual(self.s.get('CL-1042')['finances']['received_cents'],20000)
@@ -204,12 +210,12 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(row['kind'],'evidence_request');self.assertEqual(row['status'],'draft')
 
     def test_bank_id_is_unique_across_cases(self):
-        self.settled();self.call('record_receipt',self.receipt(amount=5000))
+        self.settled();self.line('BANK-1',5000);self.call('record_receipt',self.receipt(amount=5000))
         c=seed_case(self.s,'CL-1043')
         for a,r,cmd,p in [('agent','evidence_agent','verify',{}),('maya','claims_manager','approve_request',{}),
                          ('finance','finance_reviewer','record_settlement',{'source_id':'OUTCOME-01','allocations':{'guest':20000}})]:
             c=self.s.command(a,r,cmd,'CL-1043',p,'other:'+cmd,c['revision'])['case']
-        with self.assertRaises(DomainError):self.s.command('bank','reconciliation_agent','record_receipt','CL-1043',self.receipt(amount=5000),'other-receipt',c['revision'])
+        with self.assertRaises(DomainError):self.s.command('finance','finance_reviewer','record_receipt','CL-1043',self.receipt(amount=5000),'other-receipt',c['revision'])
         self.assertEqual(self.s.get('CL-1043')['finances']['received_cents'],0)
 
     def test_insurance_route_needs_review_of_actual_policy(self):

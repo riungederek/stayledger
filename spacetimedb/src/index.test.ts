@@ -14,6 +14,10 @@ it('unauthorized views reveal no cases',()=>{const h=setup();h.withReducerTx(own
 it('revocation immediately removes view access',()=>{const h=setup();h.withReducerTx(owner,c=>mod.publishSnapshot(c,message()));h.withReducerTx(owner,c=>mod.grantAccess(c,{identity:h.viewContext(viewer).sender,role:'viewer'}));h.withReducerTx(owner,c=>mod.grantAccess(c,{identity:h.viewContext(viewer).sender,role:'revoked'}));expect(mod.myCases(h.viewContext(viewer))).toEqual([]);});
 it('cannot publish another organization',()=>{const h=setup();expect(()=>h.withReducerTx(owner,c=>mod.publishSnapshot(c,{...message(),organization:'other'}))).toThrow();});
 it('inconsistent financial summary rolls back',()=>{const h=setup();const m=message();m.body=JSON.stringify({...JSON.parse(m.body),outstanding_cents:0});expect(()=>h.withReducerTx(owner,c=>mod.publishSnapshot(c,m))).toThrow();expect(h.db.snapshot.count()).toBe(0n);});
+function feeMessage(fees_cents:unknown,outstanding_cents=0){const m=message();m.body=JSON.stringify({...JSON.parse(m.body),received_cents:68500,fees_cents,outstanding_cents,requested_cents:120000});return m;}
+it('snapshot with a fee reconciles; extra *_cents totals are ignored',()=>{const h=setup();h.withReducerTx(owner,c=>mod.publishSnapshot(c,feeMessage(1500)));expect(h.db.snapshot.count()).toBe(1n);});
+it('fee is required to reconcile once it lowers outstanding',()=>{const h=setup();const m=message();m.body=JSON.stringify({...JSON.parse(m.body),received_cents:68500,outstanding_cents:0});expect(()=>h.withReducerTx(owner,c=>mod.publishSnapshot(c,m))).toThrow();});
+it('negative or non-integer fee is rejected',()=>{for(const fee of [-1500,1.5,'1500',null]){const h=setup();expect(()=>h.withReducerTx(owner,c=>mod.publishSnapshot(c,feeMessage(fee,fee===-1500?3000:0)))).toThrow();expect(h.db.snapshot.count()).toBe(0n);}});
 
 
 it('accepts actual backend demo snapshots in reverse order and reconciles final cash',async()=>{

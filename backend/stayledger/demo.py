@@ -26,10 +26,12 @@ def run(db):
     call('intake','evidence_agent','add_evidence',next(e for e in EVIDENCE if e['kind']=='provider_decision'),'provider-outcome')
     call('jules','finance_reviewer','record_settlement',{'source_id':'OUTCOME-01','allocations':{'guest':20000,'platform':50000}},'settlement')
     before_cash=service.get('CL-1042')['finances']
-    call('bank-agent','reconciliation_agent','record_receipt',{'bank_id':'BANK-602','payer':'guest','amount_cents':20000,'currency':'USD'},'receipt-1')
-    call('bank-agent','reconciliation_agent','record_receipt',{'bank_id':'BANK-619','payer':'platform','amount_cents':50000,'currency':'USD'},'receipt-2')
+    for bank_id,amount in (('BANK-602',20000),('BANK-619',50000)):  # no cash without an imported bank line
+        service.command('bank-feed','bank_feed','import_bank_line','',{'bank_id':bank_id,'posted_on':'2026-10-27','amount_cents':amount,'currency':'USD','counterparty':'SYNTH PAYER','memo':''},'line-'+bank_id)
+    call('jules','finance_reviewer','record_receipt',{'bank_id':'BANK-602','payer':'guest','amount_cents':20000,'currency':'USD'},'receipt-1')
+    call('jules','finance_reviewer','record_receipt',{'bank_id':'BANK-619','payer':'platform','amount_cents':50000,'currency':'USD'},'receipt-2')
     duplicate_blocked=False
-    try:call('bank-agent','reconciliation_agent','record_receipt',{'bank_id':'BANK-619','payer':'platform','amount_cents':50000,'currency':'USD'},'receipt-duplicate')
+    try:call('jules','finance_reviewer','record_receipt',{'bank_id':'BANK-619','payer':'platform','amount_cents':50000,'currency':'USD'},'receipt-duplicate')
     except DomainError:duplicate_blocked=True
     service.command('learning-agent','evidence_agent','propose_policy','CL-1042',{'id':'verification-v2','changes':{'require_inventory':True}},'policy-proposal')
     seed_case(service,'CL-1043',include_inventory=False)
