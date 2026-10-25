@@ -6,6 +6,7 @@ const app=read('app.mjs').replace(/^import [^\r\n]*\r?\n/,'');
 const css=read('style.css');
 const html=read('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>').replace('<script type="module" src="app.mjs"></script>',()=>'<script type="module">'+pricing+'\n'+app+'</script>');
 fs.mkdirSync(out,{recursive:true});
-fs.writeFileSync(new URL('Stayledger.html',out),html);
-// The explainer is already self-contained; only its links back to the app change name.
-console.log('Standalone app created: frontend/build/Stayledger.html');
+fs.writeFileSync(new URL('HostMortem.html',out),html);
+// The landing page is already self-contained; only its links to the dashboard change name.
+fs.writeFileSync(new URL('landing.html',out),read('landing.html').replaceAll("href=\"index.html\"",'href="HostMortem.html"').replaceAll("location.href='index.html'","location.href='HostMortem.html'"));
+console.log('Standalone app created: frontend/build/HostMortem.html (+ landing.html)');

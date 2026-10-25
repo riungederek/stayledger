@@ -160,8 +160,9 @@ class PricingDemoServerTests(unittest.TestCase):
         return r.status, json.loads(r.read())
 
     def test_serves_page_and_runs_same_origin_review(self):
-        c = HTTPConnection('127.0.0.1', self.port);c.request('GET', '/')
-        self.assertIn(b'app.mjs', c.getresponse().read())
+        for path, marker in (('/', b'data-upload'), ('/index.html', b'app.mjs')):
+            c = HTTPConnection('127.0.0.1', self.port);c.request('GET', path)
+            self.assertIn(marker, c.getresponse().read())
         self.assertEqual(self.post({'claim': {}, 'documents': [PHOTO]}, Origin=f'http://127.0.0.1:{self.port}'), (200, {'items': [], 'ok': 1}))
 
     def test_rejects_cross_origin_and_malformed_requests(self):

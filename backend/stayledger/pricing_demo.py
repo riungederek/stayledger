@@ -1,4 +1,4 @@
-"""Local app server: serves the two-tab claims app and runs the pricing reviewer.
+"""Local app server: serves the landing page, the two-tab claims dashboard, and runs the pricing reviewer.
 
     ANTHROPIC_API_KEY=... python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
     PRICING_PROVIDER=ollama python -m stayledger.pricing_demo  (free local model; OLLAMA_MODEL to change it)
@@ -16,14 +16,17 @@ from .agents.pricing_reviewer import OLLAMA_MODEL, review
 from .domain import DomainError
 
 PAGES = Path(__file__).resolve().parents[2] / 'frontend' / 'src'
-STATIC = {'/': ('index.html', 'text/html; charset=utf-8'), '/app.mjs': ('app.mjs', 'text/javascript'),
-          '/pricing.mjs': ('pricing.mjs', 'text/javascript'), '/style.css': ('style.css', 'text/css')}
+HTML = 'text/html; charset=utf-8'
+STATIC = {'/': ('landing.html', HTML), '/landing.html': ('landing.html', HTML), '/index.html': ('index.html', HTML),
+          '/app.mjs': ('app.mjs', 'text/javascript'), '/pricing.mjs': ('pricing.mjs', 'text/javascript'),
+          '/style.css': ('style.css', 'text/css'), '/assets/checkin.jpg': ('assets/checkin.jpg', 'image/jpeg'),
+          '/assets/checkout.jpg': ('assets/checkout.jpg', 'image/jpeg')}
 MAX_BODY = 40 * 1024 * 1024
 
 
 def make_handler(reviewer=review):
     class Handler(BaseHTTPRequestHandler):
-        server_version = 'StayledgerPricing/0.1'
+        server_version = 'HostMortemPricing/0.1'
 
         def send(self, status, raw, content_type):
             self.send_response(status)
@@ -69,7 +72,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler())
     target = f'local Ollama ({OLLAMA_MODEL})' if os.environ.get('PRICING_PROVIDER') == 'ollama' else 'the Claude API'
-    print(f'Stayledger pricing review: http://127.0.0.1:{args.port} (loopback only; uploads go to {target})', flush=True)
+    print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; uploads go to {target})', flush=True)
     try:http.serve_forever()
     except KeyboardInterrupt:pass
     finally:http.server_close()

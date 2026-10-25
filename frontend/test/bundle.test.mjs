@@ -1,19 +1,25 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const html=fs.readFileSync(new URL('../build/Stayledger.html',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../build/HostMortem.html',import.meta.url),'utf8');
 const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 assert.doesNotMatch(code,/^import /m,'Standalone bundle must not import local modules');
-const app={innerHTML:''},fields={},handlers={},stored={};
+const app={innerHTML:''},fields={},handlers={},stored={'hostmortem-dropped':JSON.stringify([{name:'sofa.jpg',type:'image/jpeg',data:'data:image/jpeg;base64,aGk='},{name:'notes.exe',type:'application/x-msdownload',data:'data:,x'}])};
 const context=vm.createContext({Intl,console,Date,setTimeout:()=>0,
   localStorage:{getItem:k=>stored[k]??null,setItem:(k,v)=>{stored[k]=v;}},
+  sessionStorage:{getItem:k=>stored[k]??null,removeItem:k=>{delete stored[k];}},
   document:{querySelector:s=>s==='#app'?app:fields[s],getElementById:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}}});
 vm.runInContext(code,context);
 const el=dataset=>({dataset,closest:sel=>{const k=sel.match(/\[data-([a-z]+)\]/)?.[1];return k&&dataset[k]!==undefined?{dataset,disabled:false}:null;}});
 const click=dataset=>handlers.click({target:el(dataset)});
 
+// Photos dropped on the landing page arrive as evidence; other file types are ignored.
+assert.match(app.innerHTML,/DOC-1/);assert.match(app.innerHTML,/sofa\.jpg/);assert.doesNotMatch(app.innerHTML,/notes\.exe/);
+assert.equal(stored['hostmortem-dropped'],undefined,'handoff is consumed once');
+click({remove:'DOC-1'});
+
 // New claim tab: upload area and validation before any agent call.
-assert.match(app.innerHTML,/Check a damage claim/);assert.match(app.innerHTML,/Drop files or click to choose/);
+assert.match(app.innerHTML,/Check a damage claim/);assert.match(app.innerHTML,/HostMortem/);assert.match(app.innerHTML,/href="landing\.html"/);assert.match(app.innerHTML,/Drop files or click to choose/);
 assert.doesNotMatch(app.innerHTML,/Northstar|Claims desk|How it works/);
 handlers.input({target:{dataset:{item:'0',f:'name'},value:'Sofa arm <repair>'}});
 click({act:'run'});assert.match(app.innerHTML,/Each item needs a name and a dollar amount/);

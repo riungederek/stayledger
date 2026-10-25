@@ -1,6 +1,6 @@
 import {money,esc,parseDollars,mediaType,renderResult} from './pricing.mjs';
 // Two tabs: review a new claim with the pricing agent, and look back at issued claims and their outcomes.
-const $=s=>document.querySelector(s),KEY='stayledger-claims-v1';
+const $=s=>document.querySelector(s),KEY='stayledger-claims-v1',HANDOFF='hostmortem-dropped';
 const OFFLINE='The review agent isn’t running. In a terminal run: cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo, then open http://127.0.0.1:4183';
 const OUTCOMES={pending:['Awaiting outcome','gray'],paid_guest:['Paid by guest','green'],paid_airbnb:['Paid through Airbnb','green'],partial:['Partly paid','amber'],denied:['Denied','red']};
 // Synthetic examples from docs/evidence-assessment-training-data.json (requested and supported amounts); outcomes are illustrative.
@@ -42,7 +42,8 @@ ${claims.some(c=>c.sample)?`<p class="note">Rows marked Sample are synthetic exa
 function row(c){const [label,cls]=OUTCOMES[c.outcome];
   return `<tr><td class="mono" data-label="Checkout">${esc(c.date)}</td><td class="title"><b>${esc(c.title)}</b>${c.sample?'<span class="tag">Sample</span>':''}</td><td class="r mono" data-label="Requested">${money(c.requested)}</td><td class="r mono" data-label="Recommended">${money(c.recommended)}</td><td data-label="Outcome"><span class="pill ${cls}">${label}</span></td><td class="r mono" data-label="Received">${c.outcome==='pending'?'—':money(c.received)}</td><td class="r act"><button class="small" data-act="edit" data-id="${esc(c.id)}">${c.outcome==='pending'?'Record outcome':'Edit'}</button></td></tr>${editing===c.id?`<tr class="editrow"><td colspan="7"><div class="edit"><label>Outcome<select id="o-outcome">${Object.entries(OUTCOMES).map(([k,[l]])=>`<option value="${k}" ${k===c.outcome?'selected':''}>${l}</option>`).join('')}</select></label><label>Amount received<input id="o-received" inputmode="decimal" placeholder="$0.00" value="${c.received?(c.received/100).toFixed(2):''}"></label><button class="primary" data-act="save-outcome" data-id="${esc(c.id)}">Save</button><button data-act="cancel">Cancel</button>${editError?`<span class="err">${esc(editError)}</span>`:''}</div></td></tr>`:''}`;}
 
-function render(){$('#app').innerHTML=`<header class="top"><div class="wrap"><span class="brand"><span class="mark">S</span>Stayledger</span><nav class="tabs" role="tablist" aria-label="Sections">${tabBtn('new','New claim')}${tabBtn('past','Past claims',claims.length)}</nav></div></header><main class="wrap">${tab==='new'?newClaim():pastClaims()}</main>`;}
+const LOGO='<svg viewBox="0 0 30 32" aria-hidden="true"><path fill="currentColor" d="M3 8 15 1l12 7v16l-12 7L3 24zm5 3v10l7 4 7-4V11l-7-4z"/><path fill="currentColor" d="m11 12 8 5-8 5v-5l8-5v5l-8-5z"/></svg>';
+function render(){$('#app').innerHTML=`<header class="top"><div class="wrap"><a class="brand" href="landing.html" aria-label="HostMortem home">${LOGO}<span>HostMortem<i>.</i></span></a><nav class="tabs" role="tablist" aria-label="Sections">${tabBtn('new','New claim')}${tabBtn('past','Past claims',claims.length)}</nav><a class="home" href="landing.html">Home</a></div></header><main class="wrap">${tab==='new'?newClaim():pastClaims()}</main>`;}
 
 const read=(file,asText)=>new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>fail(r.error);asText?r.readAsText(file):r.readAsDataURL(file);});
 async function addFiles(list){for(const f of [...list]){const media_type=mediaType(f);if(!media_type){run.error=`${f.name}: unsupported file type`;continue;}const text=media_type.startsWith('text/'),raw=await read(f,text),doc={id:`DOC-${next++}`,name:f.name,media_type};if(text)doc.text=raw;else{doc.data=raw.slice(raw.indexOf(',')+1);if(media_type.startsWith('image/'))doc.preview=raw;}docs.push(doc);}render();}
@@ -84,4 +85,7 @@ document.addEventListener('change',e=>{if(e.target.id==='files'){addFiles(e.targ
 document.addEventListener('dragover',e=>{const z=e.target.closest?.('.drop');if(z){e.preventDefault();z.classList.add('over');}});
 document.addEventListener('dragleave',e=>{e.target.closest?.('.drop')?.classList.remove('over');});
 document.addEventListener('drop',e=>{const z=e.target.closest?.('.drop');if(z){e.preventDefault();addFiles(e.dataTransfer.files);}});
-render();
+// Files dropped on the landing page are handed over in sessionStorage (see landing.html).
+function adopt(){let list=[];try{list=JSON.parse(sessionStorage.getItem(HANDOFF))||[];sessionStorage.removeItem(HANDOFF);}catch{}
+  for(const f of list){const media_type=mediaType({name:f.name,type:f.type});if(!/^image\/|^application\/pdf$/.test(media_type)||typeof f.data!=='string')continue;const doc={id:`DOC-${next++}`,name:f.name,media_type,data:f.data.slice(f.data.indexOf(',')+1)};if(media_type.startsWith('image/'))doc.preview=f.data;docs.push(doc);}}
+adopt();render();

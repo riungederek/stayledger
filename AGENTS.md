@@ -23,7 +23,7 @@ backend/stayledger/        Python package, stdlib only (source of truth)
   agents/providers.py      model providers: Ollama (default) or Claude, structured JSON out
   agents/finance_agent.py  finance agent: books bank lines code would match, escalates the rest, proposes lessons
 backend/tests/             unittest suites
-frontend/src/              browser app (app.mjs = UI, pricing.mjs = agent result rendering; engine.mjs = earlier demo rules, unused by the UI)
+frontend/src/              landing.html (upload opens the dashboard); dashboard (app.mjs = UI, pricing.mjs = agent result rendering; engine.mjs = earlier demo rules, unused by the UI)
 frontend/test/             node:test suites
 spacetimedb/               TypeScript SpacetimeDB module + vitest
 docs/                      plan, research, walkthrough, sample data
@@ -39,7 +39,7 @@ Run from the directory shown. Run the tests for every area you touched before yo
 | Backend demo | `cd backend && python -m stayledger.demo --db /tmp/demo.sqlite` |
 | Finance demo | `cd backend && python -m stayledger.finance_demo --db /tmp/finance.sqlite` (new DB each run) |
 | Backend API | `cd backend && python -m stayledger.server --db demo.sqlite` (needs `STAYLEDGER_TOKENS`, see backend/README.md) |
-| App with the pricing agent (local model) | `cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (omit both variables to use Claude with `ANTHROPIC_API_KEY`) |
+| App: landing page at /, dashboard with the pricing agent at /index.html (local model) | `cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo` → http://127.0.0.1:4183 (omit both variables to use Claude with `ANTHROPIC_API_KEY`) |
 | Frontend dev server (static; no agent) | `cd frontend && npm start` → http://localhost:4173 |
 | Frontend tests | `cd frontend && npm test` |
 | SpacetimeDB tests | `cd spacetimedb && npm ci --ignore-scripts && npm run typecheck && npm test` |
