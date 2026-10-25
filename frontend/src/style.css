@@ -198,3 +198,5 @@ table.claims{width:100%;border-collapse:collapse;font-size:14px}
 .partyact{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}.partyact p{margin:0}
 @media(max-width:760px){.moneyrow{grid-template-columns:1fr 1fr}}
 .top .home{display:inline-flex;align-items:center;gap:6px}
+.partystatus{margin:16px 0 0;font-weight:600;display:flex;gap:8px;align-items:center}
+.ptitle{display:flex;align-items:center;gap:8px;font:800 19px var(--display);letter-spacing:-.5px;color:var(--paper)}.ptitle i{color:var(--acid)}

@@ -17,7 +17,8 @@ const SAMPLES=[
 ];
 let tab=globalThis.location?.hash==='#past'?'past':'new',items=[{name:'',amount:''}],docs=[],next=1,stay={check_in:'',check_out:'',notes:''},run={status:'idle'},editing=null,editError='',claims=load();
 
-function track(v){let c=claims.find(x=>x.caseId===v.case_id);
+const CURRENT='hostmortem-current-case',share=id=>{try{id?localStorage.setItem(CURRENT,id):localStorage.removeItem(CURRENT);}catch{}};
+function track(v){if(tab==='new')share(v.case_id);let c=claims.find(x=>x.caseId===v.case_id);
   if(!c){c={id:v.case_id,caseId:v.case_id,date:stay.check_out||new Date().toISOString().slice(0,10),title:v.items.map(i=>i.name).join(', '),requested:run.result?.requested_cents,recommended:v.proposed_cents,outcome:'pending',received:null};claims.unshift(c);run.saved=true;}
   const paid=v.money_status==='received';Object.assign(c,{recommended:v.approved_cents??v.proposed_cents,outcome:paid?(v.payers.includes('platform')?'paid_airbnb':'paid_guest'):'pending',received:paid?v.finances.received_cents:null});persist();}
 async function syncPast(){for(const c of claims.filter(x=>x.caseId&&x.outcome==='pending')){try{track(await caseflow.call('/api/cases/'+c.caseId));}catch{}}if(tab==='past')render();}
@@ -80,7 +81,7 @@ async function review(){
   const claim=items.map((it,n)=>({id:`item-${n+1}`,name:it.name.trim(),requested_cents:parseDollars(it.amount)})).filter(i=>i.name||i.requested_cents);
   if(!claim.length||claim.some(i=>!i.name||!i.requested_cents)){run={status:'idle',error:'Each item needs a name and a dollar amount, like 450 or 450.00.'};return render();}
   if(!docs.length){run={status:'idle',error:'Upload at least one evidence file.'};return render();}
-  run={status:'running',claim,k:0,log:[],started:Date.now()};render();clearInterval(crewTimer);crewTimer=setInterval(crewTick,TICK);
+  share(null);caseflow.reset();run={status:'running',claim,k:0,log:[],started:Date.now()};render();clearInterval(crewTimer);crewTimer=setInterval(crewTick,TICK);
   try{const res=await fetch('/api/pricing-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim:{items:claim,check_in:stay.check_in||undefined,check_out:stay.check_out||undefined,notes:stay.notes.trim()||undefined},documents:docs.map(({preview,...d})=>d)})});
     const body=await res.json().catch(()=>null);if(!body)throw new Error(OFFLINE);if(!res.ok)throw new Error(body.error||res.statusText);
     run={status:'done',result:body,claim};
@@ -93,7 +94,7 @@ function act(a,b){
   else if(a==='rm-item')items.splice(+b.dataset.n,1);
   else if(a==='run')return review();
   else if(a==='save'){const r=run.result;claims.unshift({id:`C-${Date.now()}`,date:stay.check_out||new Date().toISOString().slice(0,10),title:run.claim.map(i=>i.name).join(', '),requested:r.requested_cents,recommended:r.recommended_cents,outcome:'pending',received:null});persist();run.saved=true;}
-  else if(a==='reset'){items=[{name:'',amount:''}];docs=[];stay={check_in:'',check_out:'',notes:''};run={status:'idle'};caseflow.reset();}
+  else if(a==='reset'){items=[{name:'',amount:''}];docs=[];stay={check_in:'',check_out:'',notes:''};run={status:'idle'};caseflow.reset();share(null);}
   else if(a.startsWith('cf-'))return caseflow.act(a,b);
   else if(a==='edit'){editing=b.dataset.id;editError='';}
   else if(a==='cancel'){editing=null;editError='';}

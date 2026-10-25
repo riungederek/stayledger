@@ -63,12 +63,6 @@ class ClaimFlow:
         self.svc.command('setup-sam', 'finance_reviewer', 'propose_sandbox', '', {'id': 'SB-HOST', 'sandbox': LIMITS}, 'setup:sb')
         self.svc.command('setup-dana', 'finance_reviewer', 'activate_sandbox', '', {'id': 'SB-HOST'}, 'setup:sb-on')
 
-    def latest(self):
-        """The newest case, so the guest and Airbnb screens can follow it without a case ID (read-only)."""
-        with self.svc.connect() as db:
-            row = db.execute("SELECT case_id FROM events WHERE type='case_created' ORDER BY seq DESC LIMIT 1").fetchone()
-        return {'case_id': row[0] if row else None}
-
     def remember_review(self, claim, documents, result):
         rid = 'R-' + uuid.uuid4().hex[:10]
         self.reviews[rid] = {'claim': claim, 'names': {d['id']: d.get('name', d['id']) for d in documents}, 'result': result}
