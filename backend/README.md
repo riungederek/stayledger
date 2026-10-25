@@ -2,7 +2,7 @@
 
 A local, database-backed claims workflow with deterministic controls. Python 3.12+ standard library and SQLite; no packages, paid services, or API keys required for the demo and tests.
 
-The HTML frontend is still the earlier independent prototype. This backend is not connected to it. No insurers, Airbnb, banks, email services, or OCR are connected. Model providers exist in `stayledger/agents/providers.py` (Ollama by default, Claude opt-in), and the finance agent uses them only to veto a messy bank memo and to propose lessons; tests and the recorded finance demo never call a real model. The server binds only to `127.0.0.1` and is not compatible with the static Sites hosting target without a separate deployment architecture.
+The HTML frontend is still the earlier independent prototype. This backend is not connected to it. No insurers, Airbnb, banks, email services, or OCR are connected. The model provider in `stayledger/agents/providers.py` is local Ollama only, and the finance agent uses them only to veto a messy bank memo and to propose lessons; tests and the recorded finance demo never call a real model. The server binds only to `127.0.0.1` and is not compatible with the static Sites hosting target without a separate deployment architecture.
 
 ## Run the engineering demo
 

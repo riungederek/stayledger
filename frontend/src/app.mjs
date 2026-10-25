@@ -2,7 +2,7 @@ import {money,esc,parseDollars,mediaType,renderResult} from './pricing.mjs';
 import * as caseflow from './caseflow.mjs';
 // Two tabs: review a new claim with the pricing agent, and look back at issued claims and their outcomes.
 const $=s=>document.querySelector(s),KEY='stayledger-claims-v1';
-const OFFLINE='The review agent isn’t running. In a terminal run: cd backend && PRICING_PROVIDER=ollama OLLAMA_MODEL=qwen3-vl:8b python -m stayledger.pricing_demo, then open http://127.0.0.1:4183';
+const OFFLINE='The review agent isn’t running. Start Ollama, then in a terminal run: cd backend && python -m stayledger.pricing_demo, and open http://127.0.0.1:4183';
 const OUTCOMES={pending:['Awaiting outcome','gray'],paid_guest:['Paid by guest','green'],paid_airbnb:['Paid through Airbnb','green'],partial:['Partly paid','amber'],denied:['Denied','red']};
 // Synthetic examples from docs/evidence-assessment-training-data.json (requested and supported amounts); outcomes are illustrative.
 const SAMPLES=[
@@ -41,7 +41,7 @@ function result(){
 
 // While a review runs only the pricing reviewer is working; the others start after you open the case, so they show as waiting.
 const CREW=[
- {name:'Pricing reviewer',short:'PR',tasks:()=>[`Reading ${docs.map(d=>d.id).join(', ')}`,...run.claim.map(i=>`Pricing ${i.name}`),'Checking quotes against benchmarks','Recomputing a fair amount from cited lines'],hand:null},
+ {name:'Pricing reviewer',short:'PR',tasks:()=>[`Reviewing ${docs.map(d=>d.id).join(', ')} and ${run.claim.length} item${run.claim.length>1?'s':''} with the model`],hand:null},  // one model call; no fake sub-steps
  {name:'Evidence investigator',short:'EI',tasks:()=>[],hand:null},
  {name:'Claims coordinator',short:'CC',tasks:()=>[],hand:null},
  {name:'Finance agent',short:'FA',tasks:()=>[],hand:null}];

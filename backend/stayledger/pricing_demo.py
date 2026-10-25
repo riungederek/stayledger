@@ -1,18 +1,21 @@
-"""Local app server: serves the landing page, the two-tab claims dashboard, and runs the pricing reviewer.
+"""Local app server: landing page, claims dashboard, guest/Airbnb screens, and every agent, all on this machine.
 
-    ANTHROPIC_API_KEY=... python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
-    PRICING_PROVIDER=ollama python -m stayledger.pricing_demo  (free local model; OLLAMA_MODEL to change it)
+    ollama serve   # leave running (the macOS app starts it for you)
+    ollama pull qwen3-vl:8b && ollama pull qwen3:14b
+    python -m stayledger.pricing_demo  ->  http://127.0.0.1:4183
 
-Loopback only and unauthenticated: anyone on this machine can spend the API key, so run it
-only on a workstation. Uploads stay in memory and go only to the configured model (Claude API or local Ollama).
+All models run in local Ollama: the pricing reviewer reads photos with OLLAMA_MODEL (default qwen3-vl:8b); the
+investigator, coordinator, finance and policy agents use STAYLEDGER_OLLAMA_MODEL (default qwen3:14b). Loopback only and
+unauthenticated, so run it only on a workstation. Uploads stay in memory and go only to local Ollama.
 """
 import argparse
 import json
-import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
-from .agents.pricing_reviewer import OLLAMA_MODEL, review
+from urllib.request import urlopen
+from .agents import OllamaProvider
+from .agents.pricing_reviewer import OLLAMA_MODEL, OLLAMA_URL, review
 from .claim_flow import ClaimFlow, safe
 from .domain import DomainError
 from .service import Service
@@ -102,9 +105,17 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser();parser.add_argument('--port', type=int, default=4183)
     parser.add_argument('--db', default='hostmortem.sqlite', help='case database for opened claims (kept between runs)')
     args = parser.parse_args()
-    http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(flow=ClaimFlow(Service(args.db))))
-    target = f'local Ollama ({OLLAMA_MODEL})' if os.environ.get('PRICING_PROVIDER') == 'ollama' else 'the Claude API'
-    print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; uploads go to {target})', flush=True)
+    agents = OllamaProvider()
+    http = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(flow=ClaimFlow(Service(args.db), agents)))
+    print(f'HostMortem: http://127.0.0.1:{args.port} (loopback only; every model runs in local Ollama)', flush=True)
+    print(f'  pricing reviewer: {OLLAMA_MODEL} · other agents: {agents.model}', flush=True)
+    try:  # say up front what is missing, instead of failing on the first click
+        tags = json.loads(urlopen(OLLAMA_URL.replace('/api/chat', '/api/tags'), timeout=3).read())
+        have = {m['name'] for m in tags.get('models', [])} | {m['name'].removesuffix(':latest') for m in tags.get('models', [])}
+        for need in sorted({OLLAMA_MODEL, agents.model} - have):
+            print(f'  missing model {need}: run `ollama pull {need}`', flush=True)
+    except OSError:
+        print('  Ollama is not running: start the Ollama app or run `ollama serve`', flush=True)
     try:http.serve_forever()
     except KeyboardInterrupt:pass
     finally:http.server_close()

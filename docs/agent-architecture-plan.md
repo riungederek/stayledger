@@ -184,7 +184,7 @@ New factual evidence invalidates dependent findings and pending approvals. A pro
 
 **Authoritative backend:** authenticated command API, event history, financial records, evidence metadata, approvals and transaction validation.
 
-**Model:** Ollama running locally on each developer's machine (`qwen3:14b` by default), called through `stayledger.agents.get_provider()` with a JSON schema so every answer is structured. No API key or paid service. A Claude provider exists behind the same interface but is switched off; turn it on only if a hosted deployment is required (see §12).
+**Model:** Ollama running locally on each developer's machine (`qwen3:14b` by default), called through `stayledger.agents.get_provider()` with a JSON schema so every answer is structured. No API key or paid service; there is no cloud model (team decision, Oct 25, 2026).
 
 **Agent runtime:** bounded read/act/observe loops. Each run has allowed tools, a maximum step budget, a deadline, retry rules, structured outputs and resumable checkpoints. Record tool calls, source references and concise decision summaries; do not depend on hidden model reasoning for audits.
 
@@ -246,7 +246,7 @@ Use synthetic records first. Label simulated provider responses and bank data vi
 - Confirm whose books are maintained and who is authorized to act for each owner.
 - Choose initial jurisdiction, recovery route and supported terms versions.
 - ~~Choose the model provider~~ **Decided (Oct 24, 2026): Ollama, local, for all development and the demo.** Choose the document extraction approach and evaluation dataset.
-- Judging/demo hosting is unconfirmed. If judges need a hosted URL (e.g. Vercel), a server can't reach a laptop's Ollama: switch the deployment to the Claude provider (`STAYLEDGER_MODEL_PROVIDER=claude`, key in server env vars only, with rate limits) and run the demo scenario on Claude before submitting.
+- Demo hosting: decided (Oct 25, 2026). Everything runs on the presenter's MacBook on localhost with Ollama; no hosted deployment.
 - Confirm permitted platform communication/submission interfaces; do not assume an Airbnb API.
 - Choose accounting/bank connectors and whether posting is manual or explicitly approved through an API.
 - Specify amendment, reversal, refund, overpayment and disputed-invoice workflows.
