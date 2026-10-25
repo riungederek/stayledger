@@ -5,12 +5,17 @@ const html=fs.readFileSync(new URL('../build/Stayledger.html',import.meta.url),'
 const code=html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 assert.doesNotMatch(code,/^import /m,'Standalone bundle must not import local modules');
 const app={innerHTML:''},toast={textContent:'',style:{}};
-let handler;
-const context=vm.createContext({Intl,structuredClone,console,setTimeout:()=>0,clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{querySelector:s=>s==='#app'?app:toast,addEventListener:(name,fn)=>{handler=fn;}}});
+let handler,onChange;
+const context=vm.createContext({Intl,structuredClone,console,setTimeout:()=>0,clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},document:{querySelector:s=>s==='#app'?app:toast,addEventListener:(name,fn)=>{if(name==='click')handler=fn;else if(name==='change')onChange=fn;}}});
 vm.runInContext(code,context);
 assert.match(app.innerHTML,/Claims desk/);assert.match(app.innerHTML,/Harbor Cottage/);assert.match(app.innerHTML,/Redwood Retreat/);
 function click(action,id,source){handler({target:{closest:()=>({dataset:{action,id,source}})}});}
 click('review');assert.match(app.innerHTML,/Proposed request corrected/);
 click('approve');click('settle');click('receipt',undefined,'guest');click('receipt',undefined,'platform');
 assert.match(app.innerHTML,/Reconciled/);assert.match(app.innerHTML,/\$700\.00/);
+assert.match(app.innerHTML,/Upload damage evidence/);assert.doesNotMatch(app.innerHTML,/Loading…/);
+onChange({target:{id:'evidence-files',files:[{name:'stain-1.jpg',size:204800},{name:'<quote>.pdf',size:10}]}});
+assert.match(app.innerHTML,/stain-1\.jpg/);assert.match(app.innerHTML,/&lt;quote&gt;\.pdf/);
+click('intake_submit');assert.match(app.innerHTML,/Loading…/);assert.match(app.innerHTML,/2 files received/);
+click('intake_clear');assert.doesNotMatch(app.innerHTML,/Loading…|stain-1/);
 console.log('PASS: generated HTML compiles, renders all sample cases, and completes review, approval, settlement and receipts.');
